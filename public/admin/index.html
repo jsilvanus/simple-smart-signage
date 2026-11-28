@@ -18,6 +18,7 @@
       </div>
       <p class="muted">Sign in to manage signage screens and playlists.</p>
       <div class="auth-methods">
+        <p id="login-error" class="error-banner" role="alert" hidden></p>
         <form id="login-form" novalidate>
         <div class="field">
           <label for="login-password">Admin password</label>
@@ -30,7 +31,6 @@
             required
           >
         </div>
-        <p id="login-error" class="error-banner" role="alert" hidden></p>
         <button id="login-submit" type="submit" class="btn btn-primary">Sign in</button>
         </form>
         <span id="auth-separator" class="muted" hidden>or</span>

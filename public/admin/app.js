@@ -207,9 +207,17 @@ function setError(message) {
 function showLogin(errorMessage = '') {
   els.appView.hidden = true;
   els.loginView.hidden = false;
-  showBanner(els.loginError, errorMessage);
-  els.loginPassword.value = '';
-  els.loginPassword.focus();
+  let friendlyMessage = errorMessage;
+  if (errorMessage === 'Password sign-in is disabled' || errorMessage === 'Admin authentication required') {
+    friendlyMessage = 'Sign-in required. Please sign in with Tunnus to continue.';
+  }
+  showBanner(els.loginError, friendlyMessage);
+  if (els.loginPassword) {
+    els.loginPassword.value = '';
+    if (!els.loginForm?.hidden) {
+      els.loginPassword.focus();
+    }
+  }
 }
 
 function showApp() {
@@ -2228,16 +2236,20 @@ els.screenForm.addEventListener('submit', async (e) => {
 (async () => {
   try {
     const cfg = await apiFetch('/admin/auth-config', { redirectOn401: false });
-    if (cfg?.tunnus) {
+    const hasPassword = cfg && cfg.password !== false;
+    const hasTunnus = Boolean(cfg?.tunnus);
+    if (hasTunnus) {
       const link = document.getElementById('tunnus-login');
       if (link) {
         link.href = `${base}/admin/login`;
         link.hidden = false;
-        const separator = document.getElementById('auth-separator');
-        if (separator) separator.hidden = false;
       }
     }
-    if (cfg && cfg.password === false) {
+    const separator = document.getElementById('auth-separator');
+    if (separator) {
+      separator.hidden = !(hasTunnus && hasPassword);
+    }
+    if (!hasPassword) {
       document.getElementById('login-form')?.setAttribute('hidden', '');
     }
   } catch {

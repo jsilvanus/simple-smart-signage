@@ -126,13 +126,25 @@ export function createAdminOidc(config, { tunnus, fetch: fetchFn = globalThis.fe
     });
     if (!res?.ok) throw new Error('Tunnus did not accept the sign-in. Try again.');
     const tok = await res.json();
-    let principal;
+    let principal = null;
+    let lastErr = null;
     if (typeof tok?.id_token === 'string' && typeof tunnus.verifyIdToken === 'function') {
-      principal = await tunnus.verifyIdToken(tok.id_token, { nonce: tx.nonce });
-    } else if (typeof tok?.access_token === 'string') {
-      principal = await tunnus.verify(tok.access_token);
-    } else {
-      throw new Error('Tunnus returned no access token.');
+      try {
+        principal = await tunnus.verifyIdToken(tok.id_token, { nonce: tx.nonce });
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    if (!principal && typeof tok?.access_token === 'string') {
+      try {
+        principal = await tunnus.verify(tok.access_token);
+      } catch (err) {
+        lastErr ??= err;
+      }
+    }
+    if (!principal) {
+      if (lastErr) throw lastErr;
+      throw new Error('Tunnus returned no valid token.');
     }
     const session = sign({
       sub: principal.sub,

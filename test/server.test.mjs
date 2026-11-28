@@ -4,13 +4,15 @@ import { startTestServer, http } from './helpers/server.mjs';
 import { sendError, HttpError, ERROR_STATUS } from '../src/router.mjs';
 import { readFileSync } from 'node:fs';
 
+const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+
 test('health works with and without prefix', async (t) => {
   const s = await startTestServer();
   t.after(s.close);
   for (const p of ['/health', '/signage/health']) {
     const r = await http(s.base, p);
     assert.equal(r.status, 200);
-    assert.deepEqual(r.json, { ok: true });
+    assert.deepEqual(r.json, { ok: true, version: pkg.version });
   }
 });
 

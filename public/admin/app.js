@@ -1167,28 +1167,11 @@ function renderEntries(screen) {
       const repParamWrap = document.createElement('div');
       repParamWrap.className = 'video-repeat-param-wrap';
 
-      const updateRepeatVisibility = () => {
-        const mode = repeatSelect.value;
-        repParamWrap.replaceChildren();
-        if (mode === 'times') {
-          repParamWrap.append(countInput, countSuffix);
-        } else if (mode === 'seconds') {
-          repParamWrap.append(secInput, secSuffix);
-        }
-        updateEffectiveDuration();
-      };
-      repeatSelect.addEventListener('change', updateRepeatVisibility);
-      countInput.addEventListener('input', updateEffectiveDuration);
-      secInput.addEventListener('input', updateEffectiveDuration);
-
-      const repeatFieldWrap = document.createElement('div');
-      repeatFieldWrap.className = 'video-input-with-action';
-      repeatFieldWrap.append(repeatSelect, repParamWrap);
-
       // Effective duration indicator
       const effBadge = document.createElement('span');
       effBadge.className = 'badge video-eff-badge';
-      const updateEffectiveDuration = () => {
+
+      function updateEffectiveDuration() {
         const rate = parseFloat(rateSelect.value) || 1.0;
         const s = startInput.value ? parseFloat(startInput.value) : 0;
         const total = previewVid.duration && Number.isFinite(previewVid.duration)
@@ -1207,7 +1190,25 @@ function renderEntries(screen) {
           dur = Math.max(1, Math.round(clipDur));
         }
         effBadge.textContent = `Schedule slot: ~${dur}s`;
-      };
+      }
+
+      function updateRepeatVisibility() {
+        const mode = repeatSelect.value;
+        repParamWrap.replaceChildren();
+        if (mode === 'times') {
+          repParamWrap.append(countInput, countSuffix);
+        } else if (mode === 'seconds') {
+          repParamWrap.append(secInput, secSuffix);
+        }
+        updateEffectiveDuration();
+      }
+      repeatSelect.addEventListener('change', updateRepeatVisibility);
+      countInput.addEventListener('input', updateEffectiveDuration);
+      secInput.addEventListener('input', updateEffectiveDuration);
+
+      const repeatFieldWrap = document.createElement('div');
+      repeatFieldWrap.className = 'video-input-with-action';
+      repeatFieldWrap.append(repeatSelect, repParamWrap);
 
       updateRepeatVisibility();
 

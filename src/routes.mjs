@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { timingSafeEqual } from 'node:crypto';
 import { sendJson, sendText, HttpError } from './router.mjs';
 import { registerPush } from './api/push.mjs';
@@ -8,6 +9,9 @@ import { registerAdminUiRoutes } from './api/admin-ui.mjs';
 import { registerViewRoutes } from './api/views.mjs';
 import { registerPowerRoutes } from './api/power.mjs';
 import { registerAdminOidcRoutes } from './api/admin-oidc.mjs';
+
+const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const version = pkg.version || '0.1.0';
 
 function safeEqual(a, b) {
   const x = Buffer.from(a);
@@ -30,7 +34,7 @@ function safeEqual(a, b) {
 export function registerRoutes(router, ctx) {
   const { config, metrics } = ctx;
 
-  router.get('/health', (req, res) => sendJson(res, 200, { ok: true }));
+  router.get('/health', (req, res) => sendJson(res, 200, { ok: true, version }));
 
   router.get('/metrics', (req, res) => {
     const header = req.headers.authorization ?? '';

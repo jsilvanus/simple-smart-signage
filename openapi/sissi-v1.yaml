@@ -570,6 +570,7 @@ components:
             code: { $ref: '#/components/schemas/ErrorCode' }
             message: { type: string }
         playlistVersion: { type: integer, nullable: true }
+        warnings: { type: array, items: { type: string }, description: Non-fatal notes, for example a video that could not be checked for flashing }
  }
                 dots: { type: boolean }
                 fitContent: { type: boolean }
@@ -704,3 +705,4 @@ components:
             code: { $ref: '#/components/schemas/ErrorCode' }
             message: { type: string }
         playlistVersion: { type: integer, nullable: true }
+        warnings: { type: array, items: { type: string }, description: Non-fatal notes, for example a video that could not be checked for flashing }

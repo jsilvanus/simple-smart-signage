@@ -358,7 +358,7 @@ export function registerAdminRoutes(router, ctx) {
         if (flashCheck.status === 'flashing') {
           throw new HttpError('FLASHING', `The video flashes up to ${flashCheck.maxPerSecond} times in one second; WCAG 2.3.1 allows three`, 422);
         }
-        item = { mediaId: sha256, ext: 'mp4', kind: 'video', seconds };
+        item = { mediaId: sha256, ext: 'mp4', kind: 'video', seconds, flashUnchecked: flashCheck.status === 'unavailable' };
         defaultTitle = 'Uploaded video';
       } else {
         const varRes = await generateVariants(buf, sha256, storage);

@@ -620,6 +620,8 @@ export function createState(storage, { now = () => new Date(), idGen } = {}) {
         playCount: item.playCount ?? (item.playForSeconds ? null : 1),
         playForSeconds: item.playForSeconds ?? null,
         rawSeconds: item.kind === 'video' ? Math.max(1, Math.round(item.seconds ?? 1)) : null,
+        // Video that could not be checked for flashing (no ffmpeg): live, but marked for the admin.
+        flashUnchecked: item.kind === 'video' && item.flashUnchecked === true,
         addedAt,
         enabled,
       }));

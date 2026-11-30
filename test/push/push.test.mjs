@@ -180,6 +180,8 @@ test('happy path: image + video (including kind omitted) and replace mode', asyn
     progress: 1,
     pages: { done: 2, total: 2 },
     error: null,
+    // makeMp4 is not a decodable clip, so ffmpeg cannot check it: live, with a warning.
+    warnings: ['Flashing not checked for vid.mp4: the server cannot run ffmpeg'],
     playlistVersion: 2,
   });
 
@@ -711,4 +713,39 @@ test('a pushed video that flashes more than three times a second fails the push 
   assert.equal(statusRes.json.state, 'failed');
   assert.equal(statusRes.json.error.code, 'FLASHING');
   assert.equal((await state.getPlaylist('lobby')).version, before, 'nothing may go live');
+});
+
+test('without ffmpeg a pushed video goes live marked flash-unchecked, with a warning in the push status', async (t) => {
+  const mp4 = makeMp4(4);
+  const { srv, state, dlServer, token } = await setupEnv(t, {
+    routes: {
+      '/vid.mp4': (req, res) => {
+        res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': mp4.length });
+        res.end(mp4);
+      },
+    },
+  });
+  const savedPath = process.env.PATH;
+  process.env.PATH = '/nonexistent-bin';
+  t.after(() => { process.env.PATH = savedPath; });
+
+  const postRes = await http(srv.base, '/signage/api/v1/push', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, origin: 'https://app.canva.com' },
+    body: {
+      screenId: 'lobby',
+      enabled: true,
+      title: 'Unchecked clip',
+      pages: [{ pageNumber: 1, kind: 'video', url: `${dlServer.base}/vid.mp4` }],
+    },
+  });
+  await srv.ctx.push.waitForIdle();
+  const statusRes = await http(srv.base, postRes.headers.get('location'), {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(statusRes.json.state, 'ready');
+  assert.equal(statusRes.json.warnings.length, 1);
+  assert.match(statusRes.json.warnings[0], /Flashing not checked/);
+  const entry = (await state.getPlaylist('lobby')).entries.at(-1);
+  assert.equal(entry.flashUnchecked, true);
 });

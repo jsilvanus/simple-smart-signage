@@ -49,6 +49,7 @@ export function createPushRunner({ config, storage, state, download, metrics } =
       const screen = await state.getScreen(screenId);
       let totalBytes = 0;
       const items = [];
+      const warnings = [];
 
       for (let i = 0; i < pages.length; i++) {
         const page = pages[i];
@@ -95,6 +96,7 @@ export function createPushRunner({ config, storage, state, download, metrics } =
 
           // WCAG 2.3.1 applies to pushed video too (Canva and other integrations), not only to the
           // admin upload. A flashing video fails the push with a readable error; nothing goes live.
+          let flashUnchecked = false;
           if (dl.kind === 'video') {
             const flash = await analyseFlashes(dl.tmpPath);
             if (flash.status === 'flashing') {
@@ -103,6 +105,11 @@ export function createPushRunner({ config, storage, state, download, metrics } =
                 `The video flashes up to ${flash.maxPerSecond} times in one second; WCAG 2.3.1 allows three`,
                 422,
               );
+            }
+            if (flash.status === 'unavailable') {
+              // No ffmpeg here: the push goes live, but the response and the admin say it is unchecked.
+              flashUnchecked = true;
+              warnings.push(`Flashing not checked for ${page.url.split('?')[0].split('/').pop()}: the server cannot run ffmpeg`);
             }
           }
 
@@ -125,6 +132,7 @@ export function createPushRunner({ config, storage, state, download, metrics } =
             height,
             variants,
             seconds: dl.kind === 'image' ? page.seconds : dl.durationSeconds,
+            flashUnchecked,
             canvaDesignId: page.canvaDesignId ?? page.designId ?? null,
             alt: page.alt,
             headline: page.headline,
@@ -160,6 +168,7 @@ export function createPushRunner({ config, storage, state, download, metrics } =
         progress: 1,
         pages: { done: pages.length, total: pages.length },
         error: null,
+        warnings,
         playlistVersion,
       });
 

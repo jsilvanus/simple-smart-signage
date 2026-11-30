@@ -8,6 +8,8 @@
 
 export const FLASH_STANDARD = 'wcag-2.3.1';
 export const FLASH_REPORT_MAX_BYTES = 1024 * 1024;
+import { analyseFlashes } from './flash.mjs';
+
 const POLL_MS = 1000;
 const FINAL = new Set(['succeeded', 'failed', 'cancelled']);
 
@@ -91,4 +93,17 @@ export async function analyseFlashesOnFleet(opts) {
 export function fleetFlashFromEnv(env = process.env) {
   const url = (env.FFFLEET_URL ?? '').trim();
   return url ? { url, token: (env.FFFLEET_TOKEN ?? '').trim() || null } : null;
+}
+
+/**
+ * The check used by uploads and pushes. With a fleet and a URL the fleet can read it runs there; any
+ * fleet problem falls back to the local ffmpeg check (which may itself say unchecked). Never throws.
+ * @param {{ fleet?: {url: string, token?: string} | null, sha256: string, tmpPath: string, inputUrl?: string, redact?: string[] }} opts
+ */
+export async function checkVideoFlashes({ fleet, sha256, tmpPath, inputUrl, redact = [], fetch: doFetch } = {}) {
+  if (fleet?.url && inputUrl && /^https:\/\//.test(inputUrl)) {
+    const result = await analyseFlashesOnFleet({ url: fleet.url, token: fleet.token, sha256, inputUrl, redact, fetch: doFetch, pollMs: 1 });
+    if (result.status !== 'unavailable') return result;
+  }
+  return analyseFlashes(tmpPath);
 }

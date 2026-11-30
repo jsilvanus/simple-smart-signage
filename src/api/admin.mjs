@@ -10,7 +10,8 @@ import { StateError } from '../state/index.mjs';
 import { hasRight, rightsForTarget } from '../auth/tunnus.mjs';
 import { rightsKeysForTarget } from '../views/embed.mjs';
 import { generateVariants } from '../media/variants.mjs';
-import { analyseFlashes, flashStatusOf, flashWarningText } from '../media/flash.mjs';
+import { flashStatusOf, flashWarningText } from '../media/flash.mjs';
+import { checkVideoFlashes } from '../media/fleet-flash.mjs';
 
 const SCREEN_ID_RE = /^[a-z0-9-]{1,40}$/;
 const OPAQUE_ID_RE = /^[A-Za-z0-9_.-]{1,100}$/;
@@ -369,11 +370,9 @@ export function registerAdminRoutes(router, ctx) {
         if (screenNow.maxVideoSeconds && seconds > screenNow.maxVideoSeconds) {
           throw new HttpError('VIDEO_TOO_LONG', `Video is ${seconds}s; this screen allows at most ${screenNow.maxVideoSeconds}s`, 422);
         }
-        // WCAG 2.3.1: refuse video that flashes more than three times in a second. Without ffmpeg the
-        // check is skipped and the upload is marked unchecked (the admin still asks the uploader).
+        // WCAG 2.3.1 is checked after the video is stored (below), so a fleet can read it from its URL.
         // Never refused: a flashing or unchecked video goes up with a warning on the entry and in the response.
-        flashCheck = await analyseFlashes(tmpPath);
-        item = { mediaId: sha256, ext: 'mp4', kind: 'video', seconds, flashStatus: flashStatusOf(flashCheck) };
+        item = { mediaId: sha256, ext: 'mp4', kind: 'video', seconds, flashStatus: null };
         defaultTitle = 'Uploaded video';
       } else {
         const varRes = await generateVariants(buf, sha256, storage);
@@ -388,6 +387,11 @@ export function registerAdminRoutes(router, ctx) {
         defaultTitle = 'Uploaded PNG';
       }
       await storage.putMediaFromFile(sha256, sniffed.ext, tmpPath, sniffed.contentType);
+      if (sniffed.kind === 'video') {
+        const inputUrl = `${new URL(config.baseUrl).origin}${router.url(`/media/${sha256}.mp4`)}`;
+        flashCheck = await checkVideoFlashes({ fleet: config.flashFleet, sha256, tmpPath, inputUrl });
+        item.flashStatus = flashStatusOf(flashCheck);
+      }
       const title = (rawTitle || defaultTitle).slice(0, PNG_MAX_TITLE);
       screen = await runState(() =>
         state.applyPush(params.screenId, { pushId, mode: 'append', title, items: [item], enabled: false }),

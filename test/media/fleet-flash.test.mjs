@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   analyseFlashesOnFleet,
+  checkVideoFlashes,
   buildFlashJobSpec,
   flashJobId,
   fleetFlashFromEnv,
@@ -107,4 +108,25 @@ test('without a fleet URL or an input URL nothing is sent', async () => {
 test('fleet settings come from FFFLEET_URL and FFFLEET_TOKEN only', () => {
   assert.equal(fleetFlashFromEnv({}), null);
   assert.deepEqual(fleetFlashFromEnv({ FFFLEET_URL: ' https://fleet.example.org ', FFFLEET_TOKEN: 'tok' }), { url: 'https://fleet.example.org', token: 'tok' });
+});
+
+test('the check uses the fleet for an https URL and falls back locally when the fleet cannot answer', async () => {
+  const captured = [];
+  const viaFleet = await checkVideoFlashes({
+    fleet: { url: 'https://f.example.org' }, sha256: SHA, tmpPath: '/nonexistent/clip.mp4', inputUrl: URL_IN,
+    fetch: fakeFleet({ captured, states: [{ state: 'succeeded', outputs: [{ name: 'report', data: report(true, 4) }] }] }),
+  });
+  assert.equal(viaFleet.status, 'flashing');
+  assert.equal(viaFleet.source, 'fleet');
+  assert.equal(captured.length >= 2, true, 'the job was submitted and polled');
+
+  const fleetDown = await checkVideoFlashes({
+    fleet: { url: 'https://f.example.org' }, sha256: SHA, tmpPath: '/nonexistent/clip.mp4', inputUrl: URL_IN,
+    fetch: async () => { throw new Error('ECONNREFUSED'); },
+  });
+  assert.equal(fleetDown.status, 'unavailable', 'the local fallback runs; the unreadable file is unchecked');
+  assert.equal(fleetDown.source, undefined);
+
+  const httpOnly = await checkVideoFlashes({ fleet: { url: 'https://f.example.org' }, sha256: SHA, tmpPath: '/nonexistent/clip.mp4', inputUrl: 'http://localhost:3000/media/x.mp4' });
+  assert.equal(httpOnly.status, 'unavailable', 'a plain http URL is not sent to the fleet');
 });

@@ -75,6 +75,9 @@
     return node;
   }
 
+  // Names shown in the browser's caption menu, in the language of the caption file.
+  var CAPTION_LABELS = { fi: 'Suomi', sv: 'Svenska', en: 'English' };
+
   function media(entry) {
     var box = el('div', { class: 'sv-media' });
     if (entry.kind === 'video') {
@@ -83,6 +86,16 @@
       var rate = Number(entry.playbackRate) || 1.0;
       v.playbackRate = rate;
       v.defaultPlaybackRate = rate;
+      if (entry.captionsUrl) {
+        // Shown from the start: the picture is muted, so the captions carry the speech.
+        v.appendChild(el('track', {
+          kind: 'captions',
+          src: entry.captionsUrl,
+          srclang: entry.captionsLang || 'fi',
+          label: CAPTION_LABELS[entry.captionsLang] || entry.captionsLang || 'Tekstitys',
+          default: '',
+        }));
+      }
       box.appendChild(v);
     } else {
       var imgAttrs = { src: entry.url, alt: entry.alt || '', loading: 'eager', decoding: 'async' };

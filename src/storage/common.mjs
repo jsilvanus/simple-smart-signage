@@ -87,6 +87,7 @@ const MIME_BY_EXT = {
   gif: 'image/gif',
   mp4: 'video/mp4',
   webm: 'video/webm',
+  vtt: 'text/vtt; charset=utf-8',
 };
 
 export function inferContentType(ext) {

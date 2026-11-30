@@ -101,6 +101,10 @@ export function registerViewRoutes(router, ctx) {
         playCount: e.playCount ?? (e.playForSeconds ? null : 1),
         playForSeconds: e.playForSeconds ?? null,
       };
+      if (e.kind === 'video' && e.captionsMediaId && e.captionsExt) {
+        pub.captionsUrl = `${origin}${router.url(`/media/${e.captionsMediaId}.${e.captionsExt}`)}`;
+        pub.captionsLang = e.captionsLang ?? null;
+      }
       if (e.kind === 'image') {
         const variants = Array.isArray(e.variants) && e.variants.length > 0
           ? e.variants.map((v) => ({

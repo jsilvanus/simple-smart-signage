@@ -1195,3 +1195,7 @@ dialog.rights-dialog {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Advisory warning under an empty alt text field (shown by app.js). */
+.alt-warning { display: block; color: var(--status-text, #116329); }
+.alt-warning:not([hidden]) { color: #9a6700; }

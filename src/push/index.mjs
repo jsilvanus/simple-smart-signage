@@ -3,6 +3,7 @@ import { HttpError, ERROR_STATUS } from '../router.mjs';
 import { scrubUrl } from '../download/index.mjs';
 import { generateVariants } from '../media/variants.mjs';
 import { analyseFlashes, flashWarningText } from '../media/flash.mjs';
+import { analyseFlashesOnFleet } from '../media/fleet-flash.mjs';
 
 function scrubErrorMessage(message) {
   return String(message || 'Push failed').replace(/https?:\/\/[^\s)]+/gi, (match) => scrubUrl(match));
@@ -12,7 +13,8 @@ function scrubErrorMessage(message) {
  * Create the async push runner that downloads media, validates limits,
  * stores content-addressed objects, and applies completed pushes to screens.
  */
-export function createPushRunner({ config, storage, state, download, metrics } = {}) {
+export function createPushRunner({ config, storage, state, download, metrics, flashFleet } = {}) {
+  const fleet = flashFleet ?? config?.flashFleet ?? null;
   const maxConcurrentPushes = config?.limits?.maxConcurrentPushes ?? 3;
   const imageBytes = config?.limits?.imageBytes ?? 40 * 1024 * 1024;
   const videoBytes = config?.limits?.videoBytes ?? 500 * 1024 * 1024;
@@ -100,7 +102,20 @@ export function createPushRunner({ config, storage, state, download, metrics } =
           // and a flag on its playlist entry, so editors see it and nothing is silently disabled.
           let flashStatus = null;
           if (dl.kind === 'video') {
-            const flash = await analyseFlashes(dl.tmpPath);
+            // With a fleet configured, a video whose presigned URL the fleet can read is checked there.
+            // Any fleet problem falls back to the local ffmpeg check, which may itself say unchecked.
+            let flash = null;
+            if (fleet && /^https:\/\//.test(page.url)) {
+              const search = new URL(page.url).search.slice(1);
+              flash = await analyseFlashesOnFleet({
+                url: fleet.url,
+                token: fleet.token,
+                sha256: dl.sha256,
+                inputUrl: page.url,
+                redact: [search],
+              });
+            }
+            if (!flash || flash.status === 'unavailable') flash = await analyseFlashes(dl.tmpPath);
             flashStatus = flash.status === 'flashing' ? 'flashing' : flash.status === 'unavailable' ? 'unchecked' : null;
             const text = flashWarningText(flash);
             if (text) warnings.push(`${page.url.split('?')[0].split('/').pop()}: ${text}`);

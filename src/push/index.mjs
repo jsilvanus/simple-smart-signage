@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { HttpError, ERROR_STATUS } from '../router.mjs';
 import { scrubUrl } from '../download/index.mjs';
 import { generateVariants } from '../media/variants.mjs';
+import { analyseFlashes } from '../media/flash.mjs';
 
 function scrubErrorMessage(message) {
   return String(message || 'Push failed').replace(/https?:\/\/[^\s)]+/gi, (match) => scrubUrl(match));
@@ -90,6 +91,19 @@ export function createPushRunner({ config, storage, state, download, metrics } =
               'VIDEO_TOO_LONG',
               `Video duration (${dl.durationSeconds}s) exceeds screen limit (${screen.maxVideoSeconds}s)`,
             );
+          }
+
+          // WCAG 2.3.1 applies to pushed video too (Canva and other integrations), not only to the
+          // admin upload. A flashing video fails the push with a readable error; nothing goes live.
+          if (dl.kind === 'video') {
+            const flash = await analyseFlashes(dl.tmpPath);
+            if (flash.status === 'flashing') {
+              throw new HttpError(
+                'FLASHING',
+                `The video flashes up to ${flash.maxPerSecond} times in one second; WCAG 2.3.1 allows three`,
+                422,
+              );
+            }
           }
 
           let variants = [];

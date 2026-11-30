@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import httpNode from 'node:http';
@@ -663,4 +664,51 @@ test('push adds entries disabled by default; enabled true makes them live; repla
   screen = await srv.ctx.state.getScreen('lobby');
   assert.equal(screen.entryCount, 1);
   assert.equal(screen.enabledEntryCount, 1);
+});
+
+// WCAG 2.3.1 also applies to pushed video (the Canva integration), not only to the admin upload.
+function hasFfmpegBin() {
+  try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); return true; } catch { return false; }
+}
+
+test('a pushed video that flashes more than three times a second fails the push and goes live with nothing', { skip: !hasFfmpegBin() }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flash-push-'));
+  const out = path.join(dir, 'flash.mp4');
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  // Five on/off cycles a second: 10 luminance steps a second.
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=160x90:r=30:d=4',
+    '-vf', 'geq=lum=\'if(eq(mod(floor(T*10)\\,2)\\,0)\\,255\\,0)\':cb=128:cr=128',
+    '-pix_fmt', 'yuv420p', '-y', out]);
+  const flashing = fs.readFileSync(out);
+
+  const { srv, state, dlServer, token } = await setupEnv(t, {
+    routes: {
+      '/flash.mp4': (req, res) => {
+        res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': flashing.length });
+        res.end(flashing);
+      },
+    },
+  });
+
+  const before = (await state.getPlaylist('lobby')).version;
+  const postRes = await http(srv.base, '/signage/api/v1/push', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, origin: 'https://app.canva.com' },
+    body: {
+      screenId: 'lobby',
+      mode: 'append',
+      enabled: true,
+      title: 'Flashing clip',
+      pages: [{ pageNumber: 1, kind: 'video', url: `${dlServer.base}/flash.mp4` }],
+    },
+  });
+  assert.equal(postRes.status, 202);
+  await srv.ctx.push.waitForIdle();
+
+  const statusRes = await http(srv.base, postRes.headers.get('location'), {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(statusRes.json.state, 'failed');
+  assert.equal(statusRes.json.error.code, 'FLASHING');
+  assert.equal((await state.getPlaylist('lobby')).version, before, 'nothing may go live');
 });

@@ -1380,7 +1380,7 @@ function renderEntries(screen) {
       textForm.append(
         entryField('Heading', headlineInput),
         entryField('Caption', captionInput),
-        entryField('Alt text', altInput),
+        entryField('Alt text (what the image shows; leave empty only if it is decoration)', altInput),
         entryField('Link', linkInput),
         saveTextBtn,
       );

@@ -41,6 +41,23 @@ async function runState(fn) {
 const PNG_MAX_TITLE = 200;
 // Media kinds accepted by the manual upload endpoint (sniffKind kind/ext).
 const UPLOAD_KINDS = new Set(['image/png', 'video/mp4']);
+// A caption file is text; 256 KB is far more than an hour of subtitles.
+const CAPTIONS_MAX_BYTES = 256 * 1024;
+
+/** WebVTT files start with the signature "WEBVTT", followed by a space, a tab or a line end. */
+function isWebVtt(buf) {
+  let b = Buffer.isBuffer(buf) ? buf : Buffer.from(buf);
+  if (b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) b = b.subarray(3);
+  if (b.length < 6 || b.subarray(0, 6).toString('latin1') !== 'WEBVTT') return false;
+  const next = b[6];
+  if (next !== undefined && next !== 0x20 && next !== 0x09 && next !== 0x0a && next !== 0x0d) return false;
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(b);
+  } catch {
+    return false;
+  }
+  return true;
+}
 
 async function writeTmp(buf, ext) {
   const tmpPath = path.join(os.tmpdir(), `sissi-upload-${crypto.randomBytes(8).toString('hex')}.${ext}`);
@@ -415,6 +432,49 @@ export function registerAdminRoutes(router, ctx) {
     );
     const entry = screen.entries.find((e) => e.entryId === params.entryId);
     sendJson(res, 200, entry);
+  });
+
+  // Caption track for a video entry: a WebVTT file (UTF-8) with its language as ?lang=.
+  // The player offers it as a <track kind="captions">, so deaf and hard-of-hearing viewers can read the speech.
+  router.put('/api/v1/admin/screens/:screenId/entries/:entryId/captions', async (req, res, { params }) => {
+    assertScreenId(params.screenId);
+    assertOpaqueId(params.entryId, 'ENTRY_NOT_FOUND', 'entry');
+    const screenNow = await runState(() => state.getScreen(params.screenId));
+    await adminAuth.authorize(req, 'write', targetOf(screenNow));
+    const target = screenNow.entries.find((e) => e.entryId === params.entryId);
+    if (!target) throw new HttpError('ENTRY_NOT_FOUND', `Unknown entry: ${params.entryId}`);
+    if (target.kind !== 'video') throw new HttpError('INVALID_KIND', 'Captions are only for video entries', 422);
+    const lang = new URL(req.url, 'http://local').searchParams.get('lang') ?? 'fi';
+    if (!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang)) {
+      throw new HttpError('INVALID_LANG', 'lang must be a language tag such as fi or sv-FI', 422);
+    }
+    const buf = await readRawBody(req, CAPTIONS_MAX_BYTES);
+    if (!isWebVtt(buf)) {
+      throw new HttpError('UNSUPPORTED_TYPE', 'Captions must be a WebVTT file (UTF-8, starting with WEBVTT)', 415);
+    }
+    if (!storage) throw new HttpError('INTERNAL', 'Storage is not configured');
+
+    const sha256 = sha256Hex(buf);
+    const tmpPath = await writeTmp(buf, 'vtt');
+    try {
+      await storage.putMediaFromFile(sha256, 'vtt', tmpPath, 'text/vtt; charset=utf-8');
+    } finally {
+      await fs.promises.rm(tmpPath, { force: true }).catch(() => {});
+    }
+    const screen = await runState(() =>
+      state.setEntryCaptions(params.screenId, params.entryId, { mediaId: sha256, lang }),
+    );
+    const entry = screen.entries.find((e) => e.entryId === params.entryId);
+    sendJson(res, 200, entry);
+  });
+
+  router.delete('/api/v1/admin/screens/:screenId/entries/:entryId/captions', async (req, res, { params }) => {
+    assertScreenId(params.screenId);
+    assertOpaqueId(params.entryId, 'ENTRY_NOT_FOUND', 'entry');
+    const screenNow = await runState(() => state.getScreen(params.screenId));
+    await adminAuth.authorize(req, 'write', targetOf(screenNow));
+    const screen = await runState(() => state.clearEntryCaptions(params.screenId, params.entryId));
+    sendJson(res, 200, screen.entries.find((e) => e.entryId === params.entryId));
   });
 
   router.patch('/api/v1/admin/screens/:screenId/pushes/:pushId', async (req, res, { params }) => {

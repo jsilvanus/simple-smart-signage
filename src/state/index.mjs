@@ -879,6 +879,41 @@ export function createState(storage, { now = () => new Date(), idGen } = {}) {
     });
   }
 
+  /** Attach a WebVTT caption track (already stored as media) to a video entry. */
+  async function setEntryCaptions(screenId, entryId, { mediaId, lang } = {}) {
+    if (typeof mediaId !== 'string' || !mediaId) {
+      throw new StateError('INVALID_PAGES', 'Captions need a mediaId');
+    }
+    if (typeof lang !== 'string' || !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang)) {
+      throw new StateError('INVALID_PAGES', 'Captions need a language tag such as fi or sv-FI');
+    }
+    return mutateScreen(screenId, (doc) => {
+      const entry = doc.entries.find((e) => e.entryId === entryId);
+      if (!entry) {
+        throw new StateError('ENTRY_NOT_FOUND', `Unknown entry: ${entryId}`);
+      }
+      if (entry.kind !== 'video') {
+        throw new StateError('INVALID_KIND', 'Captions are only for video entries');
+      }
+      entry.captionsMediaId = mediaId;
+      entry.captionsExt = 'vtt';
+      entry.captionsLang = lang;
+    });
+  }
+
+  /** Remove the caption track of a video entry. */
+  async function clearEntryCaptions(screenId, entryId) {
+    return mutateScreen(screenId, (doc) => {
+      const entry = doc.entries.find((e) => e.entryId === entryId);
+      if (!entry) {
+        throw new StateError('ENTRY_NOT_FOUND', `Unknown entry: ${entryId}`);
+      }
+      delete entry.captionsMediaId;
+      delete entry.captionsExt;
+      delete entry.captionsLang;
+    });
+  }
+
   /** Enable or disable every entry of one push. */
   async function setPushEnabled(screenId, pushId, enabled) {
     assertEnabledFlag(enabled);
@@ -1040,6 +1075,9 @@ export function createState(storage, { now = () => new Date(), idGen } = {}) {
         if (entry.thumbMediaId && entry.thumbExt) {
           refs.add(`${entry.thumbMediaId}.${entry.thumbExt}`);
         }
+        if (entry.captionsMediaId && entry.captionsExt) {
+          refs.add(`${entry.captionsMediaId}.${entry.captionsExt}`);
+        }
         if (Array.isArray(entry.variants)) {
           for (const v of entry.variants) {
             if (v.mediaId && v.ext) refs.add(`${v.mediaId}.${v.ext}`);
@@ -1149,6 +1187,8 @@ export function createState(storage, { now = () => new Date(), idGen } = {}) {
     setEntrySchedule,
     removeExpiredEntries,
     setEntryThumbnail,
+    setEntryCaptions,
+    clearEntryCaptions,
     setPushEnabled,
     removePush,
     getPlaylist,

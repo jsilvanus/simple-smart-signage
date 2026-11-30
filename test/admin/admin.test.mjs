@@ -616,6 +616,55 @@ test('MP4 upload stores a video entry with its duration, and a first-frame thumb
   assert.equal(onImage.status, 422);
 });
 
+test('a WebVTT caption track can be attached to a video entry, checked, counted for GC and removed', async (t) => {
+  const srv = await setupAdminServer();
+  t.after(srv.close);
+  await srv.state.createScreen({ id: 'lobby', name: 'Lobby', orientation: 'landscape' });
+  const { cookie } = await loginCookie(srv.base);
+  const up = await fetch(`${srv.base}/signage/api/v1/admin/screens/lobby/uploads`, {
+    method: 'POST',
+    headers: { cookie, 'x-sissi-admin': '1', 'content-type': 'video/mp4', 'x-upload-title': 'Intro' },
+    body: minimalMp4(),
+  });
+  const { entry } = await up.json();
+  const base = `${srv.base}/signage/api/v1/admin/screens/lobby/entries/${entry.entryId}/captions`;
+  const vtt = Buffer.from('WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nTervetuloa kirkkoon.\n', 'utf8');
+
+  const notVtt = await fetch(`${base}?lang=fi`, {
+    method: 'PUT',
+    headers: { cookie, 'x-sissi-admin': '1', 'content-type': 'text/vtt' },
+    body: Buffer.from('1\n00:00:00,000 --> 00:00:02,000\nSRT is not WebVTT\n'),
+  });
+  assert.equal(notVtt.status, 415);
+
+  const badLang = await fetch(`${base}?lang=../x`, {
+    method: 'PUT',
+    headers: { cookie, 'x-sissi-admin': '1', 'content-type': 'text/vtt' },
+    body: vtt,
+  });
+  assert.equal(badLang.status, 422);
+
+  const put = await fetch(`${base}?lang=fi`, {
+    method: 'PUT',
+    headers: { cookie, 'x-sissi-admin': '1', 'content-type': 'text/vtt' },
+    body: vtt,
+  });
+  assert.equal(put.status, 200);
+  const withCaptions = await put.json();
+  assert.equal(withCaptions.captionsExt, 'vtt');
+  assert.equal(withCaptions.captionsLang, 'fi');
+  assert.ok(withCaptions.captionsMediaId);
+
+  const refs = await srv.state.referencedMedia();
+  assert.ok(refs.has(`${withCaptions.captionsMediaId}.vtt`), 'captions must count as referenced for GC');
+
+  const del = await fetch(base, { method: 'DELETE', headers: { cookie, 'x-sissi-admin': '1' } });
+  assert.equal(del.status, 200);
+  const cleared = await del.json();
+  assert.equal(cleared.captionsMediaId, undefined);
+  assert.equal(cleared.captionsExt, undefined);
+});
+
 test('PATCH entry supports updating view text fields (headline, alt, caption, link)', async (t) => {
   const srv = await setupAdminServer();
   t.after(srv.close);

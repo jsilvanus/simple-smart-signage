@@ -182,6 +182,30 @@ paths:
       responses:
         '200': { description: Reordered, playlist version incremented }
         '422': { $ref: '#/components/responses/Error' }
+  /admin/screens/{screenId}/entries/{entryId}/captions:
+    parameters:
+      - { name: screenId, in: path, required: true, schema: { type: string } }
+      - { name: entryId, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: adminPutEntryCaptions
+      description: Attach a WebVTT caption track to a video entry. The body is the raw .vtt file (UTF-8, starting with WEBVTT, at most 256 KB). Replaces any earlier track.
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: lang, in: query, required: false, schema: { type: string, default: fi, example: sv-FI }, description: Language tag of the caption file }
+      requestBody:
+        content:
+          text/vtt:
+            schema: { type: string, format: binary }
+      responses:
+        '200': { description: The updated entry, with captionsUrl exposed to views }
+        '415': { description: Not a WebVTT file }
+        '422': { description: Not a video entry, or invalid lang }
+    delete:
+      operationId: adminDeleteEntryCaptions
+      description: Remove the caption track of a video entry.
+      security: [{ adminCookie: [] }]
+      responses:
+        '200': { description: The updated entry }
   /admin/screens/{screenId}/entries/{entryId}:
     parameters:
       - { name: screenId, in: path, required: true, schema: { type: string } }

@@ -9,6 +9,7 @@ import {
   resolveBasePath,
   rightsKeysFor,
 } from './helpers.js';
+import { tr } from './i18n.js';
 
 if (typeof customElements !== 'undefined' && !customElements.get('copy-button')) {
   customElements.define(
@@ -35,7 +36,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('copy-button'))
         const tip = this.querySelector('.tip');
         const showSuccess = () => {
           if (tip) {
-            tip.textContent = 'Copied';
+            tip.textContent = tr('ui.copied');
             clearTimeout(this.#timer);
             this.#timer = setTimeout(() => {
               tip.textContent = '';
@@ -319,7 +320,7 @@ function isViewKind(screen) {
 function renderSidebarList({ listEl, countEl, emptyEl, items, total, filtered }) {
   countEl.textContent = filtered ? `${items.length}/${total}` : String(total);
   emptyEl.hidden = items.length > 0;
-  if (items.length === 0 && total > 0) emptyEl.textContent = 'Nothing matches the filter.';
+  if (items.length === 0 && total > 0) emptyEl.textContent = tr('ui.noMatch');
   listEl.replaceChildren();
 
   for (const screen of items) {
@@ -362,7 +363,7 @@ function renderScreensList() {
   const items = query
     ? all.filter((s) => `${s.name} ${s.id}`.toLowerCase().includes(query))
     : all;
-  els.screensEmpty.textContent = 'No screens yet.';
+  els.screensEmpty.textContent = tr('side.screensEmpty');
   renderSidebarList({
     listEl: els.screensList,
     countEl: els.screensCount,
@@ -379,7 +380,7 @@ function renderScreensList() {
     const matchesType = !state.viewType || s.kind === state.viewType;
     return matchesText && matchesType;
   });
-  els.viewsEmpty.textContent = 'No views yet.';
+  els.viewsEmpty.textContent = tr('side.viewsEmpty');
   renderSidebarList({
     listEl: els.viewsList,
     countEl: els.viewsCount,
@@ -417,7 +418,7 @@ function makeCopyPill(text, titleHint = 'Click to copy') {
       }
       code.classList.add('is-copied');
       const orig = text;
-      code.textContent = 'Copied!';
+      code.textContent = tr('ui.copiedBang');
       clearTimeout(timer);
       timer = setTimeout(() => {
         code.classList.remove('is-copied');
@@ -458,7 +459,7 @@ function renderDetail() {
   const maxVid = screen.maxVideoSeconds ? `max video ${screen.maxVideoSeconds}s` : 'no video limit';
   els.detailMeta.textContent = `${kind} · ${screen.orientation} · ${dims} · default image ${screen.defaultImageSeconds}s · ${maxVid}`;
   els.previewLink.href = previewUrl(base, screen.id, kind);
-  els.previewLink.textContent = 'Preview \u2197';
+  els.previewLink.textContent = tr('ui.preview');
   els.playlistVersion.textContent = `v${screen.playlistVersion ?? 0}`;
 
   if (els.embedBtn) {
@@ -499,7 +500,7 @@ function renderDetail() {
       btn.className = 'btn btn-sm copy-btn';
       btn.setAttribute('command', '--copy');
       btn.setAttribute('commandfor', codeId);
-      btn.textContent = 'Copy';
+      btn.textContent = tr('ui.copy');
       const tip = document.createElement('span');
       tip.className = 'tip muted';
       tip.setAttribute('role', 'status');
@@ -528,15 +529,15 @@ function renderDetail() {
     els.powerBadge.hidden = false;
     els.powerBadge.classList.remove('power-badge-online', 'power-badge-offline');
     if (!ps) {
-      els.powerBadge.textContent = 'power: unknown';
+      els.powerBadge.textContent = tr('ui.powerUnknown');
     } else if (ps.error) {
       els.powerBadge.textContent = `power: error (${ps.error})`;
       els.powerBadge.classList.add('power-badge-offline');
     } else if (ps.reachable) {
-      els.powerBadge.textContent = 'TV online';
+      els.powerBadge.textContent = tr('ui.tvOnline');
       els.powerBadge.classList.add('power-badge-online');
     } else {
-      els.powerBadge.textContent = 'TV standby';
+      els.powerBadge.textContent = tr('ui.tvStandby');
       els.powerBadge.classList.add('power-badge-offline');
     }
   } else {
@@ -681,7 +682,7 @@ async function handleMove(screenId, entries, from, to) {
       method: 'PUT',
       body: { entryIds: ids },
     });
-    setStatus('Playlist order updated.');
+    setStatus(tr('msg.orderUpdated'));
   } catch (err) {
     setError(err.message);
   } finally {
@@ -899,7 +900,7 @@ function renderEntries(screen) {
     const renameBtn = document.createElement('button');
     renameBtn.type = 'submit';
     renameBtn.className = 'btn btn-sm';
-    renameBtn.textContent = 'Rename';
+    renameBtn.textContent = tr('ui.rename');
     renameBtn.disabled = state.busy;
     renameForm.append(titleInput, renameBtn);
     renameForm.addEventListener('submit', async (ev) => {
@@ -916,7 +917,7 @@ function renderEntries(screen) {
           body: { title: val },
         });
         await loadScreens();
-        setStatus('Entry renamed.');
+        setStatus(tr('msg.entryRenamed'));
       } catch (err) {
         setError(err.message);
       } finally {
@@ -950,7 +951,7 @@ function renderEntries(screen) {
     } else {
       const span = document.createElement('span');
       span.className = 'muted';
-      span.textContent = '(no Canva integration)';
+      span.textContent = tr('ui.noCanva');
       canvaNode = span;
     }
     const pushCode = makeCopyPill(entry.pushId, 'Click to copy Upload ID');
@@ -979,7 +980,7 @@ function renderEntries(screen) {
     const saveSchedBtn = document.createElement('button');
     saveSchedBtn.type = 'submit';
     saveSchedBtn.className = 'btn btn-sm';
-    saveSchedBtn.textContent = 'Save times';
+    saveSchedBtn.textContent = tr('ui.saveTimes');
     saveSchedBtn.disabled = state.busy;
     schedForm.append(from.field, until.field, saveSchedBtn);
     schedForm.addEventListener('submit', (ev) => {
@@ -1009,7 +1010,7 @@ function renderEntries(screen) {
       const saveBtn = document.createElement('button');
       saveBtn.type = 'submit';
       saveBtn.className = 'btn btn-sm';
-      saveBtn.textContent = 'Save';
+      saveBtn.textContent = tr('ui.save');
       saveBtn.disabled = state.busy;
       secForm.append(entryField('Show for', secInput), unit, saveBtn);
       secForm.addEventListener('submit', (e) => {
@@ -1087,7 +1088,7 @@ function renderEntries(screen) {
       const setStartBtn = document.createElement('button');
       setStartBtn.type = 'button';
       setStartBtn.className = 'btn btn-sm btn-ghost';
-      setStartBtn.textContent = 'Use current';
+      setStartBtn.textContent = tr('ui.useCurrent');
       setStartBtn.title = 'Set start to current playback position';
       setStartBtn.addEventListener('click', () => {
         startInput.value = previewVid.currentTime.toFixed(2);
@@ -1110,7 +1111,7 @@ function renderEntries(screen) {
       const setEndBtn = document.createElement('button');
       setEndBtn.type = 'button';
       setEndBtn.className = 'btn btn-sm btn-ghost';
-      setEndBtn.textContent = 'Use current';
+      setEndBtn.textContent = tr('ui.useCurrent');
       setEndBtn.title = 'Set end to current playback position';
       setEndBtn.addEventListener('click', () => {
         endInput.value = previewVid.currentTime.toFixed(2);
@@ -1158,7 +1159,7 @@ function renderEntries(screen) {
 
       const countSuffix = document.createElement('span');
       countSuffix.className = 'muted';
-      countSuffix.textContent = 'times';
+      countSuffix.textContent = tr('ui.times');
 
       const secSuffix = document.createElement('span');
       secSuffix.className = 'muted';
@@ -1237,13 +1238,13 @@ function renderEntries(screen) {
       const testLoopBtn = document.createElement('button');
       testLoopBtn.type = 'button';
       testLoopBtn.className = 'btn btn-sm btn-loop-test';
-      testLoopBtn.textContent = '▶ Test Loop';
+      testLoopBtn.textContent = tr('ui.testLoop');
       testLoopBtn.title = 'Loop preview between start and end time at chosen playback rate';
 
       const stopLoopTest = () => {
         if (!loopTestActive) return;
         loopTestActive = false;
-        testLoopBtn.textContent = '▶ Test Loop';
+        testLoopBtn.textContent = tr('ui.testLoop');
         testLoopBtn.classList.remove('active');
         if (loopHandler) {
           previewVid.removeEventListener('timeupdate', loopHandler);
@@ -1258,7 +1259,7 @@ function renderEntries(screen) {
           return;
         }
         loopTestActive = true;
-        testLoopBtn.textContent = '⏹ Stop Loop Test';
+        testLoopBtn.textContent = tr('ui.stopLoop');
         testLoopBtn.classList.add('active');
 
         const rate = parseFloat(rateSelect.value) || 1.0;
@@ -1283,7 +1284,7 @@ function renderEntries(screen) {
       const clearBtn = document.createElement('button');
       clearBtn.type = 'button';
       clearBtn.className = 'btn btn-sm btn-ghost';
-      clearBtn.textContent = 'Reset limits';
+      clearBtn.textContent = tr('ui.resetLimits');
       clearBtn.title = 'Reset clip start, end, and speed to defaults';
       clearBtn.addEventListener('click', () => {
         stopLoopTest();
@@ -1302,7 +1303,7 @@ function renderEntries(screen) {
       const saveBtn = document.createElement('button');
       saveBtn.type = 'submit';
       saveBtn.className = 'btn btn-sm';
-      saveBtn.textContent = 'Save video controls';
+      saveBtn.textContent = tr('ui.saveVideo');
       saveBtn.disabled = state.busy;
 
       vForm.append(
@@ -1323,7 +1324,7 @@ function renderEntries(screen) {
         const cStart = startInput.value ? parseFloat(startInput.value) : null;
         const cEnd = endInput.value ? parseFloat(endInput.value) : null;
         if (cStart !== null && cEnd !== null && cEnd <= cStart) {
-          setError('End time must be greater than start time.');
+          setError(tr('msg.endBeforeStart'));
           return;
         }
         const mode = repeatSelect.value;
@@ -1387,7 +1388,7 @@ function renderEntries(screen) {
       const saveTextBtn = document.createElement('button');
       saveTextBtn.type = 'submit';
       saveTextBtn.className = 'btn btn-sm';
-      saveTextBtn.textContent = 'Save text';
+      saveTextBtn.textContent = tr('ui.saveText');
       saveTextBtn.disabled = state.busy;
       textForm.append(
         entryField('Heading', headlineInput),
@@ -1414,7 +1415,7 @@ function renderEntries(screen) {
             },
           });
           await loadScreens();
-          setStatus('Entry text updated.');
+          setStatus(tr('msg.textUpdated'));
         } catch (err) {
           setError(err.message);
         } finally {
@@ -1450,7 +1451,7 @@ function renderEntries(screen) {
     const saveBgBtn = document.createElement('button');
     saveBgBtn.type = 'submit';
     saveBgBtn.className = 'btn btn-sm';
-    saveBgBtn.textContent = 'Save color';
+    saveBgBtn.textContent = tr('ui.saveColor');
     saveBgBtn.disabled = state.busy;
     bgForm.append(bgInput, bgPicker, saveBgBtn);
 
@@ -1458,7 +1459,7 @@ function renderEntries(screen) {
       const resetBgBtn = document.createElement('button');
       resetBgBtn.type = 'button';
       resetBgBtn.className = 'btn btn-sm';
-      resetBgBtn.textContent = 'Reset to inherit';
+      resetBgBtn.textContent = tr('ui.resetInherit');
       resetBgBtn.disabled = state.busy;
       resetBgBtn.addEventListener('click', async () => {
         setError('');
@@ -1471,7 +1472,7 @@ function renderEntries(screen) {
             body: { background: null },
           });
           await loadScreens();
-          setStatus('Entry background reset to playlist default.');
+          setStatus(tr('msg.bgReset'));
         } catch (err) {
           setError(err.message);
         } finally {
@@ -1496,7 +1497,7 @@ function renderEntries(screen) {
           body: { background: val || null },
         });
         await loadScreens();
-        setStatus('Entry background color updated.');
+        setStatus(tr('msg.bgUpdated'));
       } catch (err) {
         setError(err.message);
       } finally {
@@ -1594,7 +1595,7 @@ async function handleSaveSchedule(screenId, entryId, startDatetime, endDatetime,
       body: enable ? { startDatetime, endDatetime, enabled: true } : { startDatetime, endDatetime },
     });
     await loadScreens();
-    setStatus(enable ? 'Visibility times saved and the item enabled.' : 'Visibility times saved.');
+    setStatus(enable ? tr('msg.timesSavedEnabled') : tr('msg.timesSaved'));
   } catch (err) {
     setError(err.message);
   } finally {
@@ -1609,9 +1610,9 @@ async function handlePurgeExpired() {
   const count = expiredCount(screen);
   if (count === 0) return;
   const confirmed = await confirmAction({
-    title: 'Clear expired content?',
-    message: `Remove ${count} ${count === 1 ? 'entry' : 'entries'} whose end time has passed from "${screen.name}"? This cannot be undone.`,
-    okLabel: 'Remove expired',
+    title: tr('confirm.expiredTitle'),
+    message: count === 1 ? tr('confirm.expiredOne', { name: screen.name }) : tr('confirm.expiredMany', { count, name: screen.name }),
+    okLabel: tr('confirm.expiredOk'),
   });
   if (!confirmed) return;
 
@@ -1625,7 +1626,7 @@ async function handlePurgeExpired() {
       body: {},
     });
     await loadScreens();
-    setStatus(`Removed ${data?.removed ?? 0} expired ${data?.removed === 1 ? 'entry' : 'entries'}.`);
+    setStatus(data?.removed === 1 ? tr('msg.expiredOne') : tr('msg.expiredMany', { count: data?.removed ?? 0 }));
   } catch (err) {
     setError(err.message);
   } finally {
@@ -1682,7 +1683,17 @@ async function handleUpload(file) {
   const screen = getSelectedScreen();
   if (!screen) return;
   const isVideo = file.type === 'video/mp4' || /\.mp4$/i.test(file.name);
-  setStatus('Uploading…');
+  // WCAG 2.3.1: nothing may flash more than three times a second. The server cannot check this
+  // (no video analysis here), so the uploader confirms it before the file is sent.
+  if (isVideo) {
+    const flashFree = await confirmAction({
+      title: tr('flash.title'),
+      message: tr('flash.message'),
+      okLabel: tr('flash.ok'),
+    });
+    if (!flashFree) return;
+  }
+  setStatus(tr('msg.uploading'));
   try {
     const title = file.name.replace(/\.(png|mp4)$/i, '').slice(0, 200) || (isVideo ? 'Uploaded video' : 'Uploaded PNG');
     const res = await fetch(apiUrl(base, `/admin/screens/${encodeURIComponent(screen.id)}/uploads`), {
@@ -1883,7 +1894,7 @@ async function handleReorder(screenId, entries, index, delta) {
       body: { entryIds },
     });
     await loadScreens();
-    setStatus('Playlist order updated.');
+    setStatus(tr('msg.orderUpdated'));
   } catch (err) {
     setError(err.message);
   } finally {
@@ -1904,7 +1915,7 @@ async function handleUpdateSeconds(screenId, entryId, rawSeconds) {
       body: { seconds },
     });
     await loadScreens();
-    setStatus('Slide duration updated.');
+    setStatus(tr('msg.slideDuration'));
   } catch (err) {
     setError(err.message);
   } finally {
@@ -1924,7 +1935,7 @@ async function handleSaveVideoControls(screenId, entryId, controls) {
       body: controls,
     });
     await loadScreens();
-    setStatus('Video controls saved.');
+    setStatus(tr('msg.videoSaved'));
   } catch (err) {
     setError(err.message);
   } finally {
@@ -1944,7 +1955,7 @@ async function handleSetEntryEnabled(screenId, entryId, enabled) {
       body: { enabled },
     });
     await loadScreens();
-    setStatus(enabled ? 'Entry is live.' : 'Entry taken off the screen.');
+    setStatus(enabled ? tr('msg.entryLive') : tr('msg.entryOff'));
   } catch (err) {
     setError(err.message);
   } finally {
@@ -1964,7 +1975,7 @@ async function handleSetPushEnabled(screenId, pushId, enabled) {
       body: { enabled },
     });
     await loadScreens();
-    setStatus(enabled ? `Push ${pushId} is live.` : `Push ${pushId} taken off the screen.`);
+    setStatus(enabled ? tr('msg.pushLive', { pushId }) : tr('msg.pushOff', { pushId }));
   } catch (err) {
     setError(err.message);
   } finally {
@@ -1983,7 +1994,7 @@ async function handleDeleteEntry(screenId, entryId) {
       method: 'DELETE',
     });
     await loadScreens();
-    setStatus('Entry removed.');
+    setStatus(tr('msg.entryRemoved'));
   } catch (err) {
     setError(err.message);
   } finally {
@@ -1994,9 +2005,9 @@ async function handleDeleteEntry(screenId, entryId) {
 
 async function handleRemovePush(screenId, pushId) {
   const confirmed = await confirmAction({
-    title: 'Remove push?',
-    message: `Remove all entries from push "${pushId}" on screen "${screenId}"?`,
-    okLabel: 'Remove push',
+    title: tr('confirm.pushTitle'),
+    message: tr('confirm.pushMessage', { pushId, screenId }),
+    okLabel: tr('confirm.pushOk'),
   });
   if (!confirmed) return;
 
@@ -2009,7 +2020,7 @@ async function handleRemovePush(screenId, pushId) {
       method: 'DELETE',
     });
     await loadScreens();
-    setStatus(`Removed push ${pushId}.`);
+    setStatus(tr('msg.pushRemoved', { pushId }));
   } catch (err) {
     setError(err.message);
   } finally {
@@ -2054,7 +2065,7 @@ els.refreshBtn.addEventListener('click', async () => {
   setStatus('');
   try {
     await loadScreens();
-    setStatus('Refreshed.');
+    setStatus(tr('msg.refreshed'));
   } catch (err) {
     setError(err.message);
   }
@@ -2115,14 +2126,14 @@ els.screenKind?.addEventListener('change', () => {
 els.detailId?.addEventListener('click', async (e) => {
   e.stopPropagation();
   const text = els.detailId.textContent;
-  if (!text || text === 'Copied!') return;
+  if (!text || text === tr('ui.copiedBang')) return;
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
     }
     const orig = text;
     els.detailId.classList.add('is-copied');
-    els.detailId.textContent = 'Copied!';
+    els.detailId.textContent = tr('ui.copiedBang');
     setTimeout(() => {
       els.detailId.classList.remove('is-copied');
       els.detailId.textContent = orig;
@@ -2146,7 +2157,7 @@ els.powerOverrideGroup.addEventListener('click', async (e) => {
       body: { override },
     });
     await loadScreens();
-    setStatus(`Power override set to ${override}.`);
+    setStatus(tr('msg.powerSet', { override }));
   } catch (err) {
     setError(err.message);
   } finally {
@@ -2159,9 +2170,9 @@ els.deleteScreenBtn.addEventListener('click', async () => {
   const screen = getSelectedScreen();
   if (!screen) return;
   const confirmed = await confirmAction({
-    title: 'Delete screen?',
-    message: `Delete screen "${screen.name}" (${screen.id}) and its playlist?`,
-    okLabel: 'Delete screen',
+    title: tr('confirm.screenTitle'),
+    message: tr('confirm.screenMessage', { name: screen.name, id: screen.id }),
+    okLabel: tr('confirm.screenOk'),
   });
   if (!confirmed) return;
 
@@ -2170,7 +2181,7 @@ els.deleteScreenBtn.addEventListener('click', async () => {
   try {
     await apiFetch(`/admin/screens/${encodeURIComponent(screen.id)}`, { method: 'DELETE' });
     await loadScreens();
-    setStatus(`Deleted screen ${screen.id}.`);
+    setStatus(tr('msg.screenDeleted', { id: screen.id }));
   } catch (err) {
     setError(err.message);
   }
@@ -2229,7 +2240,7 @@ els.screenForm.addEventListener('submit', async (e) => {
       state.selectedId = created?.id ?? payload.id;
       els.screenDialog.close();
       await loadScreens();
-      setStatus(`Created screen ${state.selectedId}.`);
+      setStatus(tr('msg.screenCreated', { id: state.selectedId }));
     } else {
       await apiFetch(`/admin/screens/${encodeURIComponent(state.editingId)}`, {
         method: 'PATCH',
@@ -2237,7 +2248,7 @@ els.screenForm.addEventListener('submit', async (e) => {
       });
       els.screenDialog.close();
       await loadScreens();
-      setStatus(`Updated screen ${state.editingId}.`);
+      setStatus(tr('msg.screenUpdated', { id: state.editingId }));
     }
   } catch (err) {
     showBanner(els.screenFormError, err.message);

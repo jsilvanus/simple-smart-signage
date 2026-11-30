@@ -102,7 +102,7 @@
               <p id="detail-meta" class="muted meta-line"></p>
             </div>
             <div id="detail-thumb-container" class="detail-thumb-container" hidden>
-              <div id="detail-thumb" class="detail-thumb" aria-label="Currently showing"></div>
+              <div id="detail-thumb" class="detail-thumb" role="img" aria-label="Currently showing"></div>
               <button type="button" id="motion-toggle-btn" class="btn btn-sm motion-toggle-btn" title="Pause preview motion" aria-label="Pause preview motion">&#x23F8;</button>
             </div>
             <div class="detail-actions">
@@ -129,7 +129,7 @@
               </label>
               <button type="button" id="purge-expired-btn" class="btn btn-sm" title="Remove entries whose end time has passed">Clear expired</button>
               <label class="btn btn-sm upload-btn">Upload PNG/MP4
-                <input type="file" id="upload-input" accept="image/png,video/mp4" hidden>
+                <input type="file" id="upload-input" accept="image/png,video/mp4" class="visually-hidden">
               </label>
             </div>
             <p id="playlist-empty" class="muted empty-note" hidden>This screen has no playlist entries yet.</p>

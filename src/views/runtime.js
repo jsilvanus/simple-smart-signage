@@ -4,6 +4,19 @@
 (function () {
   'use strict';
   var TIMERS = typeof WeakMap === 'function' ? new WeakMap() : null;
+  /* Interface text for the view controls. The language follows the page (or the host element) the view sits in:
+   * the nearest lang attribute, else the document's, else Finnish. Unknown languages fall back to Finnish. */
+  var LABELS = {
+    fi: { carousel: 'Kuvakaruselli', slide: 'Dia', of: ' / ', prev: 'Edellinen', next: 'Seuraava', pause: 'Pysäytä vaihtuminen', play: 'Jatka vaihtumista', show: 'Näytä dia', link: 'Avaa linkki', newTab: '(avautuu uuteen välilehteen)', gallery: 'Kuvagalleria', item: 'Kohde' },
+    sv: { carousel: 'Bildkarusell', slide: 'Bild', of: ' / ', prev: 'Föregående', next: 'Nästa', pause: 'Pausa bildbytet', play: 'Fortsätt bildbytet', show: 'Visa bild', link: 'Öppna länken', newTab: '(öppnas i en ny flik)', gallery: 'Bildgalleri', item: 'Objekt' },
+    en: { carousel: 'Image carousel', slide: 'Slide', of: ' / ', prev: 'Previous', next: 'Next', pause: 'Pause slide changes', play: 'Resume slide changes', show: 'Show slide', link: 'Open link', newTab: '(opens in a new tab)', gallery: 'Image gallery', item: 'Item' }
+  };
+  function langFor(host) {
+    var n = host && host.closest ? host.closest('[lang]') : null;
+    var l = String((n && n.getAttribute('lang')) || document.documentElement.lang || 'fi').slice(0, 2).toLowerCase();
+    return LABELS[l] ? l : 'fi';
+  }
+  function labelsFor(host) { return LABELS[langFor(host)]; }
   var STYLE = [
     ':host, .sissi-view { display: block; position: relative; width: var(--sissi-width, 100%); height: var(--sissi-height, auto); min-width: var(--sissi-min-width, none); max-width: var(--sissi-max-width, none); min-height: var(--sissi-min-height, none); max-height: var(--sissi-max-height, none); font-family: system-ui, sans-serif; color: #111; }',
     '.sissi-view .sv-stage { position: relative; width: 100%; aspect-ratio: var(--sv-aspect, 16 / 9); overflow: hidden; background: var(--sv-bg, var(--sissi-bg, transparent)); }',
@@ -21,16 +34,23 @@
     '.sissi-view.is-fit .sv-grid .sv-media { aspect-ratio: auto; }',
     '.sissi-view.is-fit .sv-grid .sv-media img, .sissi-view.is-fit .sv-grid .sv-media video { height: auto; }',
     '.sissi-view a { color: inherit; text-decoration: none; }',
-    '.sissi-view .sv-arrow { position: absolute; top: 50%; z-index: 2; width: 2.75rem; height: 2.75rem; margin: 0; padding: 0; transform: translateY(-50%); display: grid; place-items: center; border: 0; border-radius: 50%; color: #fff; background: rgba(20,20,20,.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 2px 8px rgba(0,0,0,.3); cursor: pointer; opacity: .85; transition: background .15s, opacity .15s, transform .15s; }',
+    '.sissi-view .sv-arrow { position: absolute; top: 50%; z-index: 2; width: 2.75rem; height: 2.75rem; margin: 0; padding: 0; transform: translateY(-50%); display: grid; place-items: center; border: 0; border-radius: 50%; color: #fff; background: rgba(20,20,20,.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 2px 8px rgba(0,0,0,.3); cursor: pointer; opacity: .9; transition: background .15s, opacity .15s, transform .15s; }',
     '.sissi-view .sv-arrow.sv-prev { left: .6rem; } .sissi-view .sv-arrow.sv-next { right: .6rem; }',
     '.sissi-view .sv-arrow svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }',
     '.sissi-view .sv-arrow:hover { background: rgba(20,20,20,.75); opacity: 1; transform: translateY(-50%) scale(1.06); }',
     '.sissi-view .sv-arrow:active { transform: translateY(-50%) scale(.96); }',
-    '@media (hover: hover) { .sissi-view .sv-arrow { opacity: 0; } .sissi-view .sv-stage:hover .sv-arrow, .sissi-view .sv-arrow:focus-visible { opacity: .9; } }',
+    /* Arrows stay visible (a control that appears only on hover is hard to find for low-vision and touch users). */
+    '.sissi-view .sv-arrow:focus-visible { opacity: 1; }',
     '@media (prefers-reduced-motion: reduce) { .sissi-view .sv-arrow { transition: none; } }',
-    '.sissi-view .sv-nav button.sv-dot { width: .6rem; height: .6rem; min-width: .6rem; min-height: .6rem; border-radius: 999px; border: 0; background: rgba(0,0,0,.25); padding: 0; transition: width .2s, background .2s; }',
-    '.sissi-view .sv-nav button.sv-dot.is-on { width: 1.5rem; background: #222; }',
+    /* Dots and the pause button are 24 px hit areas (WCAG 2.5.8); the visible dot is drawn inside. */
+    '.sissi-view .sv-nav button.sv-dot { position: relative; width: 1.5rem; height: 1.5rem; min-width: 1.5rem; min-height: 1.5rem; border: 0; background: transparent; padding: 0; }',
+    '.sissi-view .sv-nav button.sv-dot::before { content: ""; position: absolute; left: 50%; top: 50%; width: .6rem; height: .6rem; margin: -.3rem 0 0 -.3rem; border-radius: 999px; background: rgba(0,0,0,.35); transition: width .2s, background .2s; }',
+    '.sissi-view .sv-nav button.sv-dot.is-on::before { width: 1.5rem; margin-left: -.75rem; background: #222; }',
     '.sissi-view .sv-nav { display: flex; align-items: center; justify-content: center; gap: .4rem; padding: .6rem; }',
+    '.sissi-view .sv-pause { width: 1.5rem; height: 1.5rem; min-width: 1.5rem; min-height: 1.5rem; padding: 0; border: 0; border-radius: 999px; background: rgba(20,20,20,.55); color: #fff; display: grid; place-items: center; cursor: pointer; }',
+    '.sissi-view .sv-pause svg { width: .75rem; height: .75rem; fill: currentColor; }',
+    '.sissi-view .sv-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }',
+    '.sissi-view .sv-headline[role="heading"] { margin: 0; }',
     '.sissi-view .sv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .6em; padding: .6em; }',
     '.sissi-view .sv-grid figure { height: auto; }',
     '.sissi-view .sv-grid .sv-media { aspect-ratio: var(--sv-aspect, 16 / 9); }',
@@ -75,14 +95,25 @@
     return box;
   }
 
-  function figure(entry) {
+  function figure(entry, L) {
     var block = null;
     if (entry.headline || entry.caption) {
-      block = el('div', { class: 'sv-text' }, [entry.headline ? text('div', 'sv-headline', entry.headline) : null, entry.caption ? text('p', 'sv-caption', entry.caption) : null]);
+      var head = null;
+      if (entry.headline) {
+        head = text('div', 'sv-headline', entry.headline);
+        head.setAttribute('role', 'heading');
+        head.setAttribute('aria-level', '3');
+      }
+      block = el('div', { class: 'sv-text' }, [head, entry.caption ? text('p', 'sv-caption', entry.caption) : null]);
     }
     var fig = el('figure', null, [media(entry), block]);
     if (entry.link) {
-      var a = el('a', { href: entry.link, target: '_blank', rel: 'noopener noreferrer' }, [fig]);
+      // A link opens a new tab: say so. A link with no text of its own gets a name from the link text.
+      var named = !!(entry.alt || entry.headline || entry.caption);
+      var a = el('a', { href: entry.link, target: '_blank', rel: 'noopener noreferrer', 'aria-label': named ? null : L.link + ' ' + L.newTab }, [
+        fig,
+        el('span', { class: 'sv-sr' }, [document.createTextNode(' ' + L.newTab)])
+      ]);
       return a;
     }
     return fig;
@@ -106,10 +137,22 @@
     return b;
   }
 
+  function pauseIcon(playing) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    var path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', playing ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5l11 7-11 7z');
+    svg.appendChild(path);
+    return svg;
+  }
+
   function carousel(entries, options, root) {
-    var stage = el('div', { class: 'sv-stage', 'aria-roledescription': 'carousel', 'aria-live': 'off' });
-    var slides = entries.map(function (entry) {
-      var s = el('div', { class: 'sv-slide', role: 'group', 'aria-roledescription': 'slide' }, [figure(entry)]);
+    var L = labelsFor(root);
+    var stage = el('div', { class: 'sv-stage', role: 'region', 'aria-roledescription': 'carousel', 'aria-label': L.carousel, 'aria-live': 'off' });
+    var slides = entries.map(function (entry, i) {
+      var s = el('div', { class: 'sv-slide', role: 'group', 'aria-roledescription': 'slide', 'aria-label': (i + 1) + L.of + entries.length }, [figure(entry, L)]);
       if (entry.background) {
         var itemBg = cssColor(entry.background);
         if (itemBg) s.style.background = itemBg;
@@ -121,17 +164,39 @@
     var timer = null;
     var hoverPaused = false;
     var focusPaused = false;
+    // The visitor's own pause (WCAG 2.2.2): autoplay that runs longer than five seconds needs a control.
+    var userPaused = false;
     var nav = el('div', { class: 'sv-nav' });
     // `controls` (arrows, dots, swipe) belong to the carousel; `autoplay` is an option of it. The `single` type is autoplay without controls.
     var controls = options.controls !== false && slides.length > 1;
     var autoplay = options.autoplay !== false;
-    var prev = arrowButton('prev', 'Edellinen');
-    var next = arrowButton('next', 'Seuraava');
+    var prev = arrowButton('prev', L.prev);
+    var next = arrowButton('next', L.next);
     var dots = [];
     var videoLoops = {};
+    var pauseBtn = null;
 
     function stop() { if (timer) { clearTimeout(timer); timer = null; } }
-    function isPaused() { return hoverPaused || focusPaused; }
+    function isPaused() { return userPaused || hoverPaused || focusPaused; }
+    function paintPause() {
+      if (!pauseBtn) return;
+      var label = userPaused ? L.play : L.pause;
+      pauseBtn.setAttribute('aria-label', label);
+      pauseBtn.title = label;
+      while (pauseBtn.firstChild) pauseBtn.removeChild(pauseBtn.firstChild);
+      pauseBtn.appendChild(pauseIcon(userPaused));
+    }
+    function togglePause() {
+      userPaused = !userPaused;
+      if (userPaused) stop(); else resume();
+      paintPause();
+    }
+    if (autoplay && slides.length > 1) {
+      pauseBtn = el('button', { type: 'button', class: 'sv-pause' });
+      pauseBtn.addEventListener('click', togglePause);
+      paintPause();
+      nav.appendChild(pauseBtn);
+    }
 
     // Clock: every visitor (and the admin "now playing" marker) derives the slide from the server clock and the
     // entries' seconds. Autoplay follows it until the visitor navigates by hand; after that the carousel drifts on its own timer.
@@ -215,7 +280,7 @@
       stage.appendChild(next);
       if (options.dots) {
         entries.forEach(function (_e, n) {
-          var d = el('button', { type: 'button', class: 'sv-dot', 'aria-label': String(n + 1) });
+          var d = el('button', { type: 'button', class: 'sv-dot', 'aria-label': L.show + ' ' + (n + 1) });
           d.addEventListener('click', function () { go(n); });
           dots.push(d);
           nav.appendChild(d);
@@ -238,7 +303,7 @@
     });
 
     root.appendChild(stage);
-    if (dots.length) root.appendChild(nav);
+    if (nav.childNodes.length) root.appendChild(nav);
     slides.forEach(function (s, n) {
       var v = s.querySelector('video');
       if (!v) return;
@@ -329,14 +394,15 @@
   }
 
   function gallery(entries, root) {
-    var grid = el('div', { class: 'sv-grid' });
+    var L = labelsFor(root);
+    var grid = el('div', { class: 'sv-grid', role: 'list', 'aria-label': L.gallery });
     entries.forEach(function (entry) {
-      var fig = figure(entry);
+      var fig = figure(entry, L);
       if (entry.background) {
         var itemBg = cssColor(entry.background);
         if (itemBg) fig.style.background = itemBg;
       }
-      grid.appendChild(fig);
+      grid.appendChild(el('div', { role: 'listitem' }, [fig]));
     });
     root.appendChild(grid);
   }
@@ -384,7 +450,7 @@
     var style = el('style');
     style.textContent = STYLE;
     root.appendChild(style);
-    var wrap = el('div', { class: 'sissi-view', 'data-type': cfg.type || 'carousel' });
+    var wrap = el('div', { class: 'sissi-view', 'data-type': cfg.type || 'carousel', lang: langFor(host) });
     wrap.style.setProperty('--sv-aspect', String(options.aspect || '16:9').replace(':', ' / '));
     wrap.style.setProperty('--sv-fit', options.fit === 'cover' ? 'cover' : 'contain');
     if (options.fitContent) wrap.classList.add('is-fit');

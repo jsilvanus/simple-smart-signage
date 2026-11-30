@@ -186,12 +186,15 @@ export function registerViewRoutes(router, ctx) {
 <style>html,body{margin:0;height:100%;background:transparent}body{display:flex;align-items:center;justify-content:center}#root{width:100%;max-height:100%}</style>
 </head>
 <body>
-<div id="root"></div>
+<main id="root"></main>
 <script>${RUNTIME}</script>
 <script>
 (function () {
   var cfg = ${scriptJson(config)};
   var q = new URLSearchParams(location.search);
+  // ?lang=sv|en|fi sets the page language, which the view's own labels and screen readers follow.
+  var lang = q.get('lang');
+  if (lang && /^(fi|sv|en)$/.test(lang)) document.documentElement.lang = lang;
   cfg.width = q.get('width');
   cfg.height = q.get('height');
   cfg.minWidth = q.get('minWidth') || q.get('min-width');

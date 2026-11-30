@@ -26,7 +26,7 @@
     '.sissi-view .sv-media { position: relative; flex: 1 1 auto; min-height: 0; }',
     '.sissi-view .sv-media img, .sissi-view .sv-media video { width: 100%; height: 100%; object-fit: var(--sv-fit, contain); display: block; }',
     '.sissi-view .sv-text { padding: .6em .9em; font-family: "Martti Sissi", system-ui, sans-serif; }',
-    '.sissi-view .sv-stage .sv-text { position: absolute; left: 0; right: 0; bottom: 0; padding: 1.6em .9em .7em; color: #fff; background: linear-gradient(to top, rgba(0,0,0,.75), rgba(0,0,0,0)); text-shadow: 0 1px 2px rgba(0,0,0,.5); }',
+    '.sissi-view .sv-stage .sv-text { position: absolute; left: 0; right: 0; bottom: 0; padding: 1.6em .9em .7em; color: #fff; background: rgba(0,0,0,.7); text-shadow: 0 1px 2px rgba(0,0,0,.5); }',
     '.sissi-view .sv-headline { margin: 0; font-size: clamp(1.1rem, 2.6vw, 1.9rem); font-weight: 700; line-height: 1.2; }',
     '.sissi-view .sv-caption { margin: .25em 0 0; font-size: clamp(.85rem, 1.7vw, 1.15rem); font-weight: 400; line-height: 1.35; }',
     '.sissi-view.is-fit .sv-stage { transition: aspect-ratio .3s ease; }',

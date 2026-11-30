@@ -120,3 +120,21 @@ export function analyseFlashes(filePath, { ffmpeg = 'ffmpeg', timeoutMs = TIMEOU
     });
   });
 }
+
+/** Flash result kept on the entry: 'flashing' or 'unchecked' (no ffmpeg), or null when it passed. */
+export function flashStatusOf(flashCheck) {
+  if (flashCheck?.status === 'flashing') return 'flashing';
+  if (flashCheck?.status === 'unavailable') return 'unchecked';
+  return null;
+}
+
+/** The warning text shown to the uploader, or null. Never a refusal. */
+export function flashWarningText(flashCheck) {
+  if (flashCheck?.status === 'flashing') {
+    return `The video flashes up to ${flashCheck.maxPerSecond} times in one second; WCAG 2.3.1 allows three. It is uploaded with a warning.`;
+  }
+  if (flashCheck?.status === 'unavailable') {
+    return 'Flashing could not be checked (the server cannot run ffmpeg). The video is uploaded unchecked.';
+  }
+  return null;
+}

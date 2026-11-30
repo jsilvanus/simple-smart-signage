@@ -404,7 +404,6 @@ components:
         - UNSUPPORTED_TYPE
         - KIND_MISMATCH
         - VIDEO_TOO_LONG
-        - FLASHING
         - INTERRUPTED
     Error:
       type: object

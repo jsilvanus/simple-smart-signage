@@ -181,7 +181,7 @@ test('happy path: image + video (including kind omitted) and replace mode', asyn
     pages: { done: 2, total: 2 },
     error: null,
     // makeMp4 is not a decodable clip, so ffmpeg cannot check it: live, with a warning.
-    warnings: ['Flashing not checked for vid.mp4: the server cannot run ffmpeg'],
+    warnings: ['vid.mp4: Flashing could not be checked (the server cannot run ffmpeg). The video is uploaded unchecked.'],
     playlistVersion: 2,
   });
 
@@ -673,7 +673,7 @@ function hasFfmpegBin() {
   try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); return true; } catch { return false; }
 }
 
-test('a pushed video that flashes more than three times a second fails the push and goes live with nothing', { skip: !hasFfmpegBin() }, async (t) => {
+test('a pushed video that flashes more than three times a second goes live with a warning, never refused', { skip: !hasFfmpegBin() }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flash-push-'));
   const out = path.join(dir, 'flash.mp4');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -710,12 +710,15 @@ test('a pushed video that flashes more than three times a second fails the push 
   const statusRes = await http(srv.base, postRes.headers.get('location'), {
     headers: { authorization: `Bearer ${token}` },
   });
-  assert.equal(statusRes.json.state, 'failed');
-  assert.equal(statusRes.json.error.code, 'FLASHING');
-  assert.equal((await state.getPlaylist('lobby')).version, before, 'nothing may go live');
+  assert.equal(statusRes.json.state, 'ready');
+  assert.equal(statusRes.json.error, null);
+  assert.match(statusRes.json.warnings[0], /flashes up to \d+ times in one second/);
+  assert.ok((await state.getPlaylist('lobby')).version > before, 'the video goes live');
+  const entry = (await state.getPlaylist('lobby')).entries.at(-1);
+  assert.equal(entry.flashStatus, 'flashing');
 });
 
-test('without ffmpeg a pushed video goes live marked flash-unchecked, with a warning in the push status', async (t) => {
+test('without ffmpeg a pushed video goes live marked unchecked, with a warning in the push status', async (t) => {
   const mp4 = makeMp4(4);
   const { srv, state, dlServer, token } = await setupEnv(t, {
     routes: {
@@ -745,7 +748,7 @@ test('without ffmpeg a pushed video goes live marked flash-unchecked, with a war
   });
   assert.equal(statusRes.json.state, 'ready');
   assert.equal(statusRes.json.warnings.length, 1);
-  assert.match(statusRes.json.warnings[0], /Flashing not checked/);
+  assert.match(statusRes.json.warnings[0], /Flashing could not be checked/);
   const entry = (await state.getPlaylist('lobby')).entries.at(-1);
-  assert.equal(entry.flashUnchecked, true);
+  assert.equal(entry.flashStatus, 'unchecked');
 });

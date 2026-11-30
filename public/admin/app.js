@@ -1049,10 +1049,10 @@ function renderEntries(screen) {
 
       timeTrack.append(curTimeSpan, sepSpan, durTimeSpan);
       previewWrap.append(previewVid, timeTrack);
-      if (entry.flashUnchecked) {
+      if (entry.flashStatus) {
         const flashNote = document.createElement('p');
         flashNote.className = 'hint alt-warning';
-        flashNote.textContent = tr('flash.unchecked');
+        flashNote.textContent = entry.flashStatus === 'flashing' ? tr('flash.flashing') : tr('flash.unchecked');
         previewWrap.append(flashNote);
       }
 
@@ -1721,7 +1721,7 @@ async function handleUpload(file) {
       throw new Error(extractErrorMessage(data, `Upload failed (${res.status})`));
     }
     let message = 'Uploaded. The entry is added disabled; enable it to put it on screen.';
-    if (isVideo && data?.flashCheck === 'unavailable') message = tr('flash.uncheckedUpload');
+    if (isVideo && data?.flashWarning) message = `${message} ${data.flashWarning}`;
     if (isVideo && data?.entry?.entryId) {
       try {
         const thumb = await captureVideoFrame(file);

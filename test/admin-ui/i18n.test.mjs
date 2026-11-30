@@ -40,3 +40,18 @@ test('translation falls back to Finnish, then to the key', () => {
   assert.equal(t('de', 'dialog.save'), 'Tallenna');
   assert.equal(t('sv', 'no.such.key'), 'no.such.key');
 });
+
+test('every key the admin script looks up exists in Finnish', () => {
+  const app = fs.readFileSync(fileURLToPath(new URL('../../public/admin/app.js', import.meta.url)), 'utf8');
+  const keys = new Set([...app.matchAll(/\btr\('([^']+)'/g)].map((m) => m[1]));
+  assert.ok(keys.size > 20, 'expected the script to use translated messages');
+  for (const key of keys) assert.ok(key in MESSAGES.fi, `missing fi key: ${key}`);
+});
+
+test('tr() fills placeholders in the current language', async () => {
+  const mod = await import('../../public/admin/i18n.js');
+  mod.applyI18n({ documentElement: {}, title: '', querySelectorAll: () => [], getElementById: () => null }, 'sv');
+  assert.equal(mod.tr('msg.pushLive', { pushId: 'p1' }), 'Push p1 visas nu.');
+  mod.applyI18n({ documentElement: {}, title: '', querySelectorAll: () => [], getElementById: () => null }, 'en');
+  assert.equal(mod.tr('msg.pushLive', { pushId: 'p1' }), 'Push p1 is live.');
+});

@@ -226,6 +226,18 @@
         <span id="screen-background-hint" class="hint">Black (#000000) for screens; transparent for views.</span>
       </div>
 
+      <div class="field" id="screen-heading-field" hidden>
+        <label for="screen-heading-level" data-i18n="dialog.headingLevel">Heading level for headlines (h2 to h6)</label>
+        <select id="screen-heading-level" name="headingLevel">
+          <option value="2">h2</option>
+          <option value="3" selected>h3</option>
+          <option value="4">h4</option>
+          <option value="5">h5</option>
+          <option value="6">h6</option>
+        </select>
+        <span class="hint" data-i18n="dialog.headingLevelHint">Use h2 when the view has no other h2 on the page, so the headline sits in the page outline.</span>
+      </div>
+
       <fieldset id="embed-fieldset" class="embed-fieldset" hidden>
         <legend>Web embed settings</legend>
         <div class="embed-framing-grid">

@@ -102,6 +102,9 @@ export function buildScreenPayload(values, { isCreate = false } = {}) {
       },
       allowedOrigins,
     };
+    if (values.headingLevel !== undefined && values.headingLevel !== '') {
+      payload.headingLevel = Number(values.headingLevel);
+    }
     if (kind === 'aggregate') {
       payload.members = Array.isArray(values.members)
         ? values.members

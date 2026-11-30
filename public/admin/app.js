@@ -161,6 +161,8 @@ const els = {
   screenBackgroundPicker: document.getElementById('screen-background-picker'),
   screenBackgroundReset: document.getElementById('screen-background-reset'),
   screenBackgroundHint: document.getElementById('screen-background-hint'),
+  screenHeadingField: document.getElementById('screen-heading-field'),
+  screenHeadingLevel: document.getElementById('screen-heading-level'),
   embedFieldset: document.getElementById('embed-fieldset'),
   embedType: document.getElementById('embed-type'),
   embedFit: document.getElementById('embed-fit'),
@@ -1811,6 +1813,7 @@ function syncKindFields(kind) {
   if (els.screenBackground) {
     els.screenBackground.placeholder = isViewLike ? 'transparent' : '#000000';
   }
+  if (els.screenHeadingField) els.screenHeadingField.hidden = !isViewLike;
 }
 
 function openScreenDialog(screen = null) {
@@ -1838,6 +1841,7 @@ function openScreenDialog(screen = null) {
     els.screenMaxVideo.value = screen.maxVideoSeconds ?? '';
     const bgVal = screen.background ?? (isViewLike ? 'transparent' : '#000000');
     if (els.screenBackground) els.screenBackground.value = bgVal;
+    if (els.screenHeadingLevel) els.screenHeadingLevel.value = String(screen.headingLevel ?? 3);
     if (els.screenBackgroundPicker) {
       els.screenBackgroundPicker.value = (bgVal && bgVal.startsWith('#') && bgVal.length === 7) ? bgVal : '#000000';
     }
@@ -1874,6 +1878,7 @@ function openScreenDialog(screen = null) {
     els.screenDefaultSeconds.value = '10';
     if (els.screenBackground) els.screenBackground.value = '#000000';
     if (els.screenBackgroundPicker) els.screenBackgroundPicker.value = '#000000';
+    if (els.screenHeadingLevel) els.screenHeadingLevel.value = '3';
     if (els.embedType) els.embedType.value = 'carousel';
     if (els.embedFit) els.embedFit.value = 'contain';
     if (els.embedAspect) els.embedAspect.value = '16:9';
@@ -2216,6 +2221,7 @@ els.screenForm.addEventListener('submit', async (e) => {
         defaultImageSeconds: els.screenDefaultSeconds.value,
         maxVideoSeconds: els.screenMaxVideo.value,
         background: els.screenBackground?.value,
+        headingLevel: els.screenHeadingLevel?.value,
         embedType: els.embedType?.value,
         embedFit: els.embedFit?.value,
         embedAspect: els.embedAspect?.value,

@@ -26,7 +26,7 @@ The flash check on the fleet (PR #28, `src/media/fleet-flash.mjs`) is configured
 The `stt` pattern again, for a second capability: **`fleet`**, narrowed to the one thing consumers need.
 
 ```
-Sissi (VPS) ──token (client_credentials, scope fleet:flash, aud = relay fleet resource)──► Tunnus
+Sissi (VPS) ──token (client_credentials, scope media:flash, aud = relay fleet resource)──► Tunnus
 Sissi ── POST /api/v1/fleet/jobs  (fffleet job spec, Bearer) ──► relay (VPS)
               relay: verify JWT, allow only type flash-analysis, https input from allowed hosts,
                      inline output only, namespace the job id, limits
@@ -39,19 +39,21 @@ Why the relay and not fffleet checking Tunnus tokens itself (option C, section 8
 
 ## 4. Scopes and resource [D]
 
+Naming (coordinator decision 2026-11-30): the relay facade scopes are `media:*`, not `fleet:*`, to avoid confusion with fffleet's own `fleet:submit` and `fleet:work` scopes.
+
 Resource URI (`aud`): the relay's fleet base URL, `https://<relay host>/api/v1/fleet`, registered once; Sissi and the relay must use the identical string (same rule as `STT_RESOURCE_URI`).
 
 | Scope | Allows | Granted to |
 |---|---|---|
-| `fleet:flash` | submit, read, cancel own `flash-analysis` jobs | `sissi` |
-| `fleet:read` | `GET /status` (fleet size, accepting) | `sissi` (optional) |
-| `fleet:probe`, `fleet:jobs` | **not defined now.** Later, per job type, when a consumer needs them (for example `ffprobe`). `fleet:jobs` (any job type) is never given to an app. | nobody |
-| `fleet:admin` | relay management, all owners | operators only, break-glass |
+| `media:flash` | submit, read, cancel own `flash-analysis` jobs | `sissi` |
+| `media:read` | `GET /status` (fleet size, accepting) | `sissi` (optional) |
+| `media:probe`, `media:jobs` | **not defined now.** Later, per job type, when a consumer needs them (for example `ffprobe`). `media:jobs` (any job type) is never given to an app. | nobody |
+| `media:admin` | relay management, all owners | operators only, break-glass |
 
 Rules:
-- One Tunnus client per consumer: `sissi-flash` is **separate from the admin sign-in client `sissi`** (that client's secret is shared with the admin OIDC sign-in and discovery registration, so reusing it would tie rotation together). Grant `client_credentials`, scope `fleet:flash fleet:read`, `allowed_resources` = the fleet resource.
+- One Tunnus client per consumer: `sissi-flash` is **separate from the admin sign-in client `sissi`** (that client's secret is shared with the admin OIDC sign-in and discovery registration, so reusing it would tie rotation together). Grant `client_credentials`, scope `media:flash media:read`, `allowed_resources` = the fleet resource.
 - Never in a person's token (existing Tunnus rule for service scopes).
-- Tunnus change: extend `SERVICE_SCOPES` with the `fleet:*` scopes, add `SERVICE_TYPES.FLEET = 'fleet'` (both copies) and the `auth` shape `{ type: "oidc", resource, scope: "fleet:flash", grant: "client_credentials" }` in the discovery docs and OpenAPI. Small, same shape as the stt work.
+- Tunnus change: extend `SERVICE_SCOPES` with the `media:*` scopes, add `SERVICE_TYPES.FLEET = 'fleet'` (both copies) and the `auth` shape `{ type: "oidc", resource, scope: "media:flash", grant: "client_credentials" }` in the discovery docs and OpenAPI. Small, same shape as the stt work.
 
 ## 5. Relay API [D]
 
@@ -59,10 +61,10 @@ All under `/api/v1/fleet`, Bearer = Tunnus access token. The body is the **uncha
 
 | Route | Scope | Notes |
 |---|---|---|
-| `POST /jobs` | `fleet:flash` | Accepts only `kind: batch`, `type: flash-analysis`, exactly one input with an `https:` URI whose host is in `FLEET_SOURCE_URL_HOSTS`, one output `inline:` with `maxBytes` at or under the cap. Everything else is 400 `FLEET_SPEC_REFUSED`. No `ffmpeg.args`, no `file:`, no `s3://`, no `redact` surprises (relay adds the input URL to `redact`). Returns the orchestrator's answer |
-| `GET /jobs/{id}` | `fleet:flash`, owner | 404 for other owners |
-| `DELETE /jobs/{id}` | `fleet:flash`, owner | cancel |
-| `GET /status` | `fleet:read` | `{ accepting, workers?, queue? }`, cached a few seconds; reason when not accepting |
+| `POST /jobs` | `media:flash` | Accepts only `kind: batch`, `type: flash-analysis`, exactly one input with an `https:` URI whose host is in `FLEET_SOURCE_URL_HOSTS`, one output `inline:` with `maxBytes` at or under the cap. Everything else is 400 `FLEET_SPEC_REFUSED`. No `ffmpeg.args`, no `file:`, no `s3://`, no `redact` surprises (relay adds the input URL to `redact`). Returns the orchestrator's answer |
+| `GET /jobs/{id}` | `media:flash`, owner | 404 for other owners |
+| `DELETE /jobs/{id}` | `media:flash`, owner | cancel |
+| `GET /status` | `media:read` | `{ accepting, workers?, queue? }`, cached a few seconds; reason when not accepting |
 | `GET /capabilities` | none | job types offered, input hosts, `maxBytes`; also in the catalog entry |
 
 Relay rules:
@@ -107,7 +109,7 @@ Job timeouts stay as now (10 minutes); a job the relay lost track of is simply r
 
 ## 9. Option C: fffleet verifies Tunnus tokens itself (not now)
 
-fffleet could accept RS256 tokens from a configured OIDC issuer (generic: `issuer`, `audience`, `jwksUri`, scope map such as `fleet:flash` to a new `jobs:flash-analysis` restriction). Then the relay is not needed for auth, only for reach, and job isolation maps to `client_id` natively. Cost: fffleet needs per-job-type scopes (new contract surface, minor version), JWKS handling next to its own Ed25519 login, and the orchestrator would have to be reachable from the VPS directly. Revisit when a second consumer needs the fleet or when the orchestrator moves off the Pi. The relay facade can then shrink to a thin proxy.
+fffleet could accept RS256 tokens from a configured OIDC issuer (generic: `issuer`, `audience`, `jwksUri`, scope map such as `media:flash` to a new `jobs:flash-analysis` restriction). Then the relay is not needed for auth, only for reach, and job isolation maps to `client_id` natively. Cost: fffleet needs per-job-type scopes (new contract surface, minor version), JWKS handling next to its own Ed25519 login, and the orchestrator would have to be reachable from the VPS directly. Revisit when a second consumer needs the fleet or when the orchestrator moves off the Pi. The relay facade can then shrink to a thin proxy.
 
 ## 10. Security summary
 
@@ -121,7 +123,7 @@ fffleet could accept RS256 tokens from a configured OIDC issuer (generic: `issue
 
 | # | Where | Task | Size |
 |---|---|---|---|
-| F1 | tunnus | `fleet:*` service scopes, `SERVICE_TYPES.FLEET`, docs, OpenAPI, tests | small |
+| F1 | tunnus | `media:*` service scopes, `SERVICE_TYPES.FLEET`, docs, OpenAPI, tests | small |
 | F2 | web-radio-relay | `/api/v1/fleet` router, spec validator (pure), id namespacing, limits, status probe, catalog entry `fleet-batch`, `FLEET_TUNNEL_URL`, tests with a fake orchestrator | medium |
 | F3 | simple-smart-signage | section 7 | small |
 | F4 | human (Pi, later VPS project) | orchestrator login `relay`, reverse SSH unit, tunnel user, sops secrets, Tunnus client `sissi-flash` | handoff |
@@ -133,7 +135,7 @@ F1 to F3 need no deploy. F2 is where the main risk sits: the spec validator must
 
 1. Is the relay facade (section 3) acceptable as the first version, with fffleet-side token checking (section 9) deferred?
 2. `sissi-flash` as a separate Tunnus client from the admin `sissi` client: yes? (Recommended, it keeps secrets independent.)
-3. Only `flash-analysis` for now. Should Sissi also get `ffprobe` (video duration and codec checks on upload) later, as `fleet:probe`?
+3. Only `flash-analysis` for now. Should Sissi also get `ffprobe` (video duration and codec checks on upload) later, as `media:probe`?
 4. Is an internal Docker address enough for the VPS consumers, or should the relay's fleet path also be public (the catalog URL would then be the public one)? Public means the relay is the only public door to the fleet; it is still token-gated.
 5. Per-client limits: 2 active flash jobs per client, enough?
 6. The Pi tunnel and the Tunnus client records are handoff work for "Seurakunnan appit" plus the Pi thread. Shall a paste-ready handoff be written once F1 and F2 are merged?

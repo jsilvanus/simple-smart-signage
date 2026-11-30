@@ -1,6 +1,6 @@
 # Accessibility audit and plan: Sissi (November 2026)
 
-Status: audit done, first fixes in this branch. Target: WCAG 2.2 AA (the Finnish digital services act, 306/2019, applies WCAG-based requirements to public-sector websites and apps; EN 301 549 is the referenced standard). Scope: public web views (`/v/:id/frame`, `embed.js`), the TV player (`public/player`), the admin UI (`public/admin`), and the planned SiPSi print hook.
+Status: audit done; fixes in PR #21 (merged) and the alt-text warning in a follow-up PR. Target: WCAG 2.2 AA (the Finnish digital services act, 306/2019, applies WCAG-based requirements to public-sector websites and apps; EN 301 549 is the referenced standard). Scope: public web views (`/v/:id/frame`, `embed.js`), the TV player (`public/player`), the admin UI (`public/admin`), and the planned SiPSi print hook.
 
 Verified by reading the code at commit f8f027e and by the browser tests in `test/views/a11y.test.mjs`. Not verified: a real screen reader (NVDA, VoiceOver, TalkBack), real contrast on real photos, and the Finnish-language wording of the labels by a native speaker. Those need a human pass before the claim "accessible" is made publicly.
 
@@ -12,7 +12,7 @@ Verified by reading the code at commit f8f027e and by the browser tests in `test
 | 2 | P1 | views, links | An image link with no alt text, headline or caption had no accessible name, and opening a new tab was not announced. | 2.4.4, 4.1.2 | Fixed: link named from its text, and "(opens in a new tab)" added |
 | 3 | P1 | views, controls | Arrow, dot and pause labels were Finnish only, and the page language was not set for embeds. | 3.1.1, 3.1.2, 4.1.2 | Fixed: fi/sv/en labels, following the nearest `lang` on the host page; frame accepts `?lang=` |
 | 4 | P1 | views, carousel | The carousel had `aria-roledescription` on a plain div (no role), no region name, and slides were unnamed. | 1.3.1, 4.1.2 | Fixed: region named "carousel", slides "n / N" |
-| 5 | P1 | views, alt text | Alt text is per entry and optional. An empty alt makes the image silent. Admin shows the field but does not warn. Screen (TV) entries have no alt field at all. | 1.1.1 | Partly fixed: field label now says what to write. PLANNED: warn when a view image has no alt; Canva push default alt = page title (already in the plan); TV players stay decorative by design |
+| 5 | P1 | views, alt text | Alt text is per entry and optional. An empty alt makes the image silent. Admin did not warn. Screen (TV) entries have no alt field at all. | 1.1.1 | Fixed: admin warns while a view entry has no alt text (advisory, saving not blocked). Canva push default alt = page title (in the Canva plan); TV players stay decorative by design |
 | 6 | P1 | views, headlines | Headlines were plain divs, so they were not headings. | 1.3.1 | Fixed: role heading, level 3 (the level is fixed for now; PLANNED: make it configurable per view) |
 | 7 | P2 | views, dots | Dots were about 10 px hit areas. | 2.5.8 (24 px) | Fixed: 24 px hit area, visible dot unchanged |
 | 8 | P2 | views, arrows | Arrows were invisible until hover on desktop, so keyboard, low-vision and touch users could not see them. | 1.4.11 | Fixed: always visible (opacity 0.9) |
@@ -22,7 +22,7 @@ Verified by reading the code at commit f8f027e and by the browser tests in `test
 | 12 | P2 | views, overlay text | White text on a gradient over photos may not reach 4.5:1 on bright images. | 1.4.3 | PLANNED: measure with the real palette (D-027), and add a stronger scrim option |
 | 13 | P2 | views, video | Informative video has no text alternative, captions or audio description. Muted loops are fine if decorative. | 1.2.1, 1.2.3 | PLANNED: require alt or caption on video entries that carry information |
 | 14 | P2 | views, flashing | Video that flashes more than three times a second is not checked on upload. | 2.3.1 | PLANNED: check on upload, or document as a content rule |
-| 15 | P3 | admin, language | Admin is English only (`lang="en"`). It is a staff tool, but Finnish and Swedish are the working languages. | 3.1.1 | PLANNED: decide with Juha; fi/sv strings |
+| 15 | P3 | admin, language | Admin was English only (`lang="en"`). | 3.1.1 | Partly fixed: language switch (fi default, sv, en) with the static text translated (`public/admin/i18n.js`, tested for key parity). OPEN: messages built in `app.js` (status, errors, confirm texts, embed guide) are still English; next step is moving them into the same table |
 | 16 | P3 | player (TV) | The TV player hides its stage from assistive tech (`aria-hidden`) and has no text. Blind visitors get the content through the web views, not the TV. | 1.1.1 (by design) | Decision for Juha: whether any TV content needs a text or audio route |
 | 17 | P3 | player | Page language was `en` with Finnish content and an empty title. | 3.1.1, 2.4.2 | Fixed: `lang="fi"`, title "SiSSi" |
 

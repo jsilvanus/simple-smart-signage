@@ -1370,6 +1370,18 @@ function renderEntries(screen) {
       const headlineInput = mkText('text', 120, entry.headline);
       const captionInput = mkText('text', 500, entry.caption);
       const altInput = mkText('text', 300, entry.alt);
+      // Warn while the alt text is empty: an image with no alt text is silent for screen-reader users.
+      // The warning is advisory (saving is not blocked); the view runtime treats empty alt as decoration.
+      const altWarn = document.createElement('span');
+      altWarn.className = 'hint alt-warning';
+      altWarn.id = `alt-warn-${entry.entryId}`;
+      altWarn.textContent = entry.kind === 'video'
+        ? 'No alt text: add a caption or description if the video carries information.'
+        : 'No alt text: screen-reader users will not hear what this image shows.';
+      const syncAltWarn = () => { altWarn.hidden = altInput.value.trim() !== ''; };
+      altInput.addEventListener('input', syncAltWarn);
+      altInput.setAttribute('aria-describedby', altWarn.id);
+      syncAltWarn();
       const linkInput = mkText('url', 2048, entry.link);
       linkInput.placeholder = 'https://...';
       const saveTextBtn = document.createElement('button');
@@ -1381,6 +1393,7 @@ function renderEntries(screen) {
         entryField('Heading', headlineInput),
         entryField('Caption', captionInput),
         entryField('Alt text (what the image shows; leave empty only if it is decoration)', altInput),
+        altWarn,
         entryField('Link', linkInput),
         saveTextBtn,
       );

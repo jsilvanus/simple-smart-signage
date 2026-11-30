@@ -1356,11 +1356,106 @@ function renderEntries(screen) {
       playbackNodes.push(videoCard);
     }
 
+    // Captions (video only): a WebVTT track the viewer's player shows. Uploads are checked on the server.
+    const captionsNodes = [];
+    if (entry.kind === 'video') {
+      const capWrap = document.createElement('div');
+      capWrap.className = 'entry-captions';
+      const capStatus = document.createElement('p');
+      capStatus.className = 'hint';
+      capStatus.textContent = entry.captionsLang
+        ? tr('captions.current', { lang: entry.captionsLang })
+        : tr('captions.none');
+      const capWarn = document.createElement('p');
+      capWarn.className = 'hint alt-warning';
+      capWarn.textContent = tr('captions.warn');
+      capWarn.hidden = Boolean(entry.captionsLang) || (entry.alt ?? '').trim() !== '';
+      const capFile = document.createElement('input');
+      capFile.type = 'file';
+      capFile.accept = '.vtt,text/vtt';
+      capFile.id = `captions-input-${entry.entryId}`;
+      const capLabel = document.createElement('label');
+      capLabel.htmlFor = capFile.id;
+      capLabel.textContent = tr('captions.file');
+      const capLang = document.createElement('select');
+      capLang.id = `captions-lang-${entry.entryId}`;
+      for (const code of ['fi', 'sv', 'en']) {
+        const opt = document.createElement('option');
+        opt.value = code;
+        opt.textContent = code;
+        capLang.append(opt);
+      }
+      capLang.value = entry.captionsLang && ['fi', 'sv', 'en'].includes(entry.captionsLang) ? entry.captionsLang : 'fi';
+      const capLangLabel = document.createElement('label');
+      capLangLabel.htmlFor = capLang.id;
+      capLangLabel.textContent = tr('captions.lang');
+      const capUpload = document.createElement('button');
+      capUpload.type = 'button';
+      capUpload.className = 'btn btn-sm';
+      capUpload.textContent = tr('captions.upload');
+      capUpload.disabled = state.busy;
+      capUpload.addEventListener('click', async () => {
+        const file = capFile.files?.[0];
+        if (!file) {
+          setError(tr('captions.pickFile'));
+          return;
+        }
+        setError('');
+        setStatus('');
+        state.busy = true;
+        render();
+        try {
+          const path = `/admin/screens/${encodeURIComponent(screen.id)}/entries/${encodeURIComponent(entry.entryId)}/captions?lang=${encodeURIComponent(capLang.value)}`;
+          const res = await fetch(apiUrl(base, path), {
+            method: 'PUT',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'text/vtt', 'X-Sissi-Admin': '1' },
+            body: file,
+          });
+          if (!res.ok) {
+            const data = await res.json().catch(() => null);
+            throw new Error(extractErrorMessage(data, `Captions upload failed (${res.status})`));
+          }
+          setStatus(tr('captions.done'));
+          await loadScreens();
+        } catch (err) {
+          setError(err.message);
+        } finally {
+          state.busy = false;
+          render();
+        }
+      });
+      const capRemove = document.createElement('button');
+      capRemove.type = 'button';
+      capRemove.className = 'btn btn-sm';
+      capRemove.textContent = tr('captions.remove');
+      capRemove.disabled = state.busy || !entry.captionsLang;
+      capRemove.addEventListener('click', async () => {
+        setError('');
+        setStatus('');
+        state.busy = true;
+        render();
+        try {
+          await apiFetch(`/admin/screens/${encodeURIComponent(screen.id)}/entries/${encodeURIComponent(entry.entryId)}/captions`, { method: 'DELETE' });
+          setStatus(tr('captions.removed'));
+          await loadScreens();
+        } catch (err) {
+          setError(err.message);
+        } finally {
+          state.busy = false;
+          render();
+        }
+      });
+      capWrap.append(capStatus, capWarn, capLabel, capFile, capLangLabel, capLang, capUpload, capRemove);
+      captionsNodes.push(capWrap);
+    }
+
     const sections = [
       entrySection('Overview', preview),
       entrySection('Upload & Media', uploadInfo),
       entrySection('Schedule', schedForm),
       entrySection('Playback', ...playbackNodes),
+      ...(captionsNodes.length ? [entrySection('Captions', ...captionsNodes)] : []),
     ];
 
     // 5. Text (views only)

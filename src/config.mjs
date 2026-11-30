@@ -1,3 +1,5 @@
+import { fleetFlashFromEnv } from './media/fleet-flash.mjs';
+
 // Parses and validates all environment variables (plan sections 4.1, 6, 11).
 // loadConfig(env) is pure: it throws ConfigError listing every problem.
 
@@ -320,6 +322,7 @@ export function loadConfig(env = process.env) {
     pushRetentionHours: int('SISSI_PUSH_RETENTION_HOURS', 24, { min: 1 }),
     allowPrivateDownloads,
     agentTokens,
+    flashFleet: fleetFlashFromEnv(env),
     powerRouters,
     powerPollSeconds: int('SISSI_POWER_POLL_SECONDS', 60, { min: 1 }),
     powerDataDir: str('SISSI_POWER_DATA_DIR'),

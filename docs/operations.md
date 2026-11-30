@@ -38,6 +38,7 @@ All supported variables are listed in [`.env.example`](../.env.example). Key pro
 | Variable | Purpose |
 |---|---|
 | `NODE_ENV` | Must be `production` in Compose (`SISSI_ALLOW_PRIVATE_DOWNLOADS=1` is refused in production). |
+| `FFFLEET_URL` / `FFFLEET_TOKEN` | Optional. When set, pushed video is checked for flashing on the fffleet fleet (`flash-analysis` job, inline report) with the local ffmpeg check as fallback. Needs a fleet with the `flash-analysis` job type (fffleet 2.5 or later, not yet released). Nothing is refused either way: flashing video goes up with a warning. Uploads are stored first, then checked from their public media URL (https only). |
 | `SISSI_BASE_URL` | Public base URL including prefix, e.g. `https://example.org/signage`. |
 | `SISSI_PUBLIC_PATH` | Path prefix served by Traefik (default `/signage`; empty or `/` for root). |
 | `SISSI_CANVA_APP_ID` | Canva app ID used as JWT `aud` when verifying Canva user tokens via Canva JWKS. |

@@ -175,6 +175,7 @@ export function registerPushRoutes(router, ctx) {
         progress: push.progress,
         pages: push.pages,
         error: push.error ?? null,
+        warnings: push.warnings ?? [],
         playlistVersion: push.playlistVersion ?? null,
       });
     } catch (err) {

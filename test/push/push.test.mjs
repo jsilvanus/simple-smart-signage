@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import httpNode from 'node:http';
@@ -179,6 +180,8 @@ test('happy path: image + video (including kind omitted) and replace mode', asyn
     progress: 1,
     pages: { done: 2, total: 2 },
     error: null,
+    // makeMp4 is not a decodable clip, so ffmpeg cannot check it: live, with a warning.
+    warnings: ['Flashing not checked for vid.mp4: the server cannot run ffmpeg'],
     playlistVersion: 2,
   });
 
@@ -663,4 +666,86 @@ test('push adds entries disabled by default; enabled true makes them live; repla
   screen = await srv.ctx.state.getScreen('lobby');
   assert.equal(screen.entryCount, 1);
   assert.equal(screen.enabledEntryCount, 1);
+});
+
+// WCAG 2.3.1 also applies to pushed video (the Canva integration), not only to the admin upload.
+function hasFfmpegBin() {
+  try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); return true; } catch { return false; }
+}
+
+test('a pushed video that flashes more than three times a second fails the push and goes live with nothing', { skip: !hasFfmpegBin() }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flash-push-'));
+  const out = path.join(dir, 'flash.mp4');
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  // Five on/off cycles a second: 10 luminance steps a second.
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=160x90:r=30:d=4',
+    '-vf', 'geq=lum=\'if(eq(mod(floor(T*10)\\,2)\\,0)\\,255\\,0)\':cb=128:cr=128',
+    '-pix_fmt', 'yuv420p', '-y', out]);
+  const flashing = fs.readFileSync(out);
+
+  const { srv, state, dlServer, token } = await setupEnv(t, {
+    routes: {
+      '/flash.mp4': (req, res) => {
+        res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': flashing.length });
+        res.end(flashing);
+      },
+    },
+  });
+
+  const before = (await state.getPlaylist('lobby')).version;
+  const postRes = await http(srv.base, '/signage/api/v1/push', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, origin: 'https://app.canva.com' },
+    body: {
+      screenId: 'lobby',
+      mode: 'append',
+      enabled: true,
+      title: 'Flashing clip',
+      pages: [{ pageNumber: 1, kind: 'video', url: `${dlServer.base}/flash.mp4` }],
+    },
+  });
+  assert.equal(postRes.status, 202);
+  await srv.ctx.push.waitForIdle();
+
+  const statusRes = await http(srv.base, postRes.headers.get('location'), {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(statusRes.json.state, 'failed');
+  assert.equal(statusRes.json.error.code, 'FLASHING');
+  assert.equal((await state.getPlaylist('lobby')).version, before, 'nothing may go live');
+});
+
+test('without ffmpeg a pushed video goes live marked flash-unchecked, with a warning in the push status', async (t) => {
+  const mp4 = makeMp4(4);
+  const { srv, state, dlServer, token } = await setupEnv(t, {
+    routes: {
+      '/vid.mp4': (req, res) => {
+        res.writeHead(200, { 'content-type': 'video/mp4', 'content-length': mp4.length });
+        res.end(mp4);
+      },
+    },
+  });
+  const savedPath = process.env.PATH;
+  process.env.PATH = '/nonexistent-bin';
+  t.after(() => { process.env.PATH = savedPath; });
+
+  const postRes = await http(srv.base, '/signage/api/v1/push', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, origin: 'https://app.canva.com' },
+    body: {
+      screenId: 'lobby',
+      enabled: true,
+      title: 'Unchecked clip',
+      pages: [{ pageNumber: 1, kind: 'video', url: `${dlServer.base}/vid.mp4` }],
+    },
+  });
+  await srv.ctx.push.waitForIdle();
+  const statusRes = await http(srv.base, postRes.headers.get('location'), {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(statusRes.json.state, 'ready');
+  assert.equal(statusRes.json.warnings.length, 1);
+  assert.match(statusRes.json.warnings[0], /Flashing not checked/);
+  const entry = (await state.getPlaylist('lobby')).entries.at(-1);
+  assert.equal(entry.flashUnchecked, true);
 });

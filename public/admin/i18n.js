@@ -122,6 +122,8 @@ export const MESSAGES = {
     'flash.title': 'Onko video vaaraton?',
     'flash.message': 'Videossa ei saa olla yli kolmea välähdystä sekunnissa (WCAG 2.3.1). Lataa vain, jos vastaus on kyllä.',
     'flash.ok': 'Kyllä, video on vaaraton',
+    'flash.unchecked': 'Välkkymistä ei ole tarkistettu: palvelimella ei ole ffmpegiä. Tarkista video itse.',
+    'flash.uncheckedUpload': 'Ladattu, mutta välkkymistä ei voitu tarkistaa (palvelimella ei ole ffmpegiä). Tarkista video itse.',
   },
   sv: {
     'app.title': 'SiSSi-administration',
@@ -239,6 +241,8 @@ export const MESSAGES = {
     'flash.title': 'Är videon fri från blixtar?',
     'flash.message': 'Inga blixtar får förekomma fler än tre gånger per sekund (WCAG 2.3.1). Ladda bara upp om svaret är ja.',
     'flash.ok': 'Ja, videon är fri från blixtar',
+    'flash.unchecked': 'Blinkningar har inte kontrollerats: servern saknar ffmpeg. Kontrollera videon själv.',
+    'flash.uncheckedUpload': 'Uppladdad, men blinkningar kunde inte kontrolleras (servern saknar ffmpeg). Kontrollera videon själv.',
   },
   en: {
     'app.title': 'SiSSi Admin',
@@ -356,6 +360,8 @@ export const MESSAGES = {
     'flash.title': 'Is the video free of flashing?',
     'flash.message': 'Nothing may flash more than three times a second (WCAG 2.3.1). Only upload if the answer is yes.',
     'flash.ok': 'Yes, the video is free of flashing',
+    'flash.unchecked': 'Flashing was not checked: the server cannot run ffmpeg. Check the video yourself.',
+    'flash.uncheckedUpload': 'Uploaded, but flashing could not be checked (the server cannot run ffmpeg). Check the video yourself.',
   },
 };
 

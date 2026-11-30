@@ -1049,6 +1049,12 @@ function renderEntries(screen) {
 
       timeTrack.append(curTimeSpan, sepSpan, durTimeSpan);
       previewWrap.append(previewVid, timeTrack);
+      if (entry.flashUnchecked) {
+        const flashNote = document.createElement('p');
+        flashNote.className = 'hint alt-warning';
+        flashNote.textContent = tr('flash.unchecked');
+        previewWrap.append(flashNote);
+      }
 
       const vForm = document.createElement('form');
       vForm.className = 'video-controls-form';
@@ -1715,6 +1721,7 @@ async function handleUpload(file) {
       throw new Error(extractErrorMessage(data, `Upload failed (${res.status})`));
     }
     let message = 'Uploaded. The entry is added disabled; enable it to put it on screen.';
+    if (isVideo && data?.flashCheck === 'unavailable') message = tr('flash.uncheckedUpload');
     if (isVideo && data?.entry?.entryId) {
       try {
         const thumb = await captureVideoFrame(file);

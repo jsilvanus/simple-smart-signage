@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { HttpError, ERROR_STATUS } from '../router.mjs';
 import { scrubUrl } from '../download/index.mjs';
 import { generateVariants } from '../media/variants.mjs';
-import { analyseFlashes } from '../media/flash.mjs';
+import { analyseFlashes, flashWarningText } from '../media/flash.mjs';
 
 function scrubErrorMessage(message) {
   return String(message || 'Push failed').replace(/https?:\/\/[^\s)]+/gi, (match) => scrubUrl(match));
@@ -96,21 +96,14 @@ export function createPushRunner({ config, storage, state, download, metrics } =
 
           // WCAG 2.3.1 applies to pushed video too (Canva and other integrations), not only to the
           // admin upload. A flashing video fails the push with a readable error; nothing goes live.
-          let flashUnchecked = false;
+          // Never refused. A flashing or unchecked video goes live with a warning in the push status
+          // and a flag on its playlist entry, so editors see it and nothing is silently disabled.
+          let flashStatus = null;
           if (dl.kind === 'video') {
             const flash = await analyseFlashes(dl.tmpPath);
-            if (flash.status === 'flashing') {
-              throw new HttpError(
-                'FLASHING',
-                `The video flashes up to ${flash.maxPerSecond} times in one second; WCAG 2.3.1 allows three`,
-                422,
-              );
-            }
-            if (flash.status === 'unavailable') {
-              // No ffmpeg here: the push goes live, but the response and the admin say it is unchecked.
-              flashUnchecked = true;
-              warnings.push(`Flashing not checked for ${page.url.split('?')[0].split('/').pop()}: the server cannot run ffmpeg`);
-            }
+            flashStatus = flash.status === 'flashing' ? 'flashing' : flash.status === 'unavailable' ? 'unchecked' : null;
+            const text = flashWarningText(flash);
+            if (text) warnings.push(`${page.url.split('?')[0].split('/').pop()}: ${text}`);
           }
 
           let variants = [];
@@ -132,7 +125,7 @@ export function createPushRunner({ config, storage, state, download, metrics } =
             height,
             variants,
             seconds: dl.kind === 'image' ? page.seconds : dl.durationSeconds,
-            flashUnchecked,
+            flashStatus,
             canvaDesignId: page.canvaDesignId ?? page.designId ?? null,
             alt: page.alt,
             headline: page.headline,

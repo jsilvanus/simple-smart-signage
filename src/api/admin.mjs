@@ -10,7 +10,7 @@ import { StateError } from '../state/index.mjs';
 import { hasRight, rightsForTarget } from '../auth/tunnus.mjs';
 import { rightsKeysForTarget } from '../views/embed.mjs';
 import { generateVariants } from '../media/variants.mjs';
-import { analyseFlashes } from '../media/flash.mjs';
+import { analyseFlashes, flashStatusOf, flashWarningText } from '../media/flash.mjs';
 
 const SCREEN_ID_RE = /^[a-z0-9-]{1,40}$/;
 const OPAQUE_ID_RE = /^[A-Za-z0-9_.-]{1,100}$/;
@@ -371,11 +371,9 @@ export function registerAdminRoutes(router, ctx) {
         }
         // WCAG 2.3.1: refuse video that flashes more than three times in a second. Without ffmpeg the
         // check is skipped and the upload is marked unchecked (the admin still asks the uploader).
+        // Never refused: a flashing or unchecked video goes up with a warning on the entry and in the response.
         flashCheck = await analyseFlashes(tmpPath);
-        if (flashCheck.status === 'flashing') {
-          throw new HttpError('FLASHING', `The video flashes up to ${flashCheck.maxPerSecond} times in one second; WCAG 2.3.1 allows three`, 422);
-        }
-        item = { mediaId: sha256, ext: 'mp4', kind: 'video', seconds, flashUnchecked: flashCheck.status === 'unavailable' };
+        item = { mediaId: sha256, ext: 'mp4', kind: 'video', seconds, flashStatus: flashStatusOf(flashCheck) };
         defaultTitle = 'Uploaded video';
       } else {
         const varRes = await generateVariants(buf, sha256, storage);
@@ -400,7 +398,13 @@ export function registerAdminRoutes(router, ctx) {
     const entry = (await runState(() => state.getScreen(params.screenId))).entries
       .filter((e) => e.mediaId === sha256)
       .at(-1);
-    sendJson(res, 201, { screenId: params.screenId, version: screen.playlistVersion, entry, flashCheck: flashCheck.status });
+    sendJson(res, 201, {
+      screenId: params.screenId,
+      version: screen.playlistVersion,
+      entry,
+      flashCheck: flashCheck.status,
+      flashWarning: flashWarningText(flashCheck),
+    });
   });
 
   // Thumbnail for a video entry: a raw PNG (the client grabs the first frame). Stored as media

@@ -4,24 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <base href="/admin/">
-  <title>SiSSi Admin</title>
+  <title>SiSSi-hallinta</title>
   <link rel="icon" type="image/svg+xml" href="sissi.svg">
   <link rel="stylesheet" href="style.css">
+  <script type="module" src="i18n.js"></script>
   <script type="module" src="app.js"></script>
 </head>
 <body>
   <div id="login-view" class="auth-shell" hidden>
     <main class="auth-card">
       <div class="auth-header">
-        <img class="auth-logo" src="sissi.svg" alt="SiSSi logo" width="44" height="44">
-        <h1>SiSSi Admin</h1>
+        <img class="auth-logo" src="sissi.svg" alt="" data-i18n-attrs="alt:login.logo" width="44" height="44">
+        <h1 data-i18n="app.title">SiSSi Admin</h1>
       </div>
-      <p class="muted">Sign in to manage signage screens and playlists.</p>
+      <p class="muted" data-i18n="login.subtitle">Sign in to manage signage screens and playlists.</p>
       <div class="auth-methods">
         <p id="login-error" class="error-banner" role="alert" hidden></p>
         <form id="login-form" novalidate>
         <div class="field">
-          <label for="login-password">Admin password</label>
+          <label for="login-password" data-i18n="login.password">Admin password</label>
           <input
             id="login-password"
             name="password"
@@ -31,10 +32,10 @@
             required
           >
         </div>
-        <button id="login-submit" type="submit" class="btn btn-primary">Sign in</button>
+        <button id="login-submit" type="submit" class="btn btn-primary" data-i18n="login.submit">Sign in</button>
         </form>
-        <span id="auth-separator" class="muted" hidden>or</span>
-        <a id="tunnus-login" class="btn" href="login" hidden>Sign in with Tunnus</a>
+        <span id="auth-separator" class="muted" hidden data-i18n="login.or">or</span>
+        <a id="tunnus-login" class="btn" href="login" hidden data-i18n="login.tunnus">Sign in with Tunnus</a>
       </div>
     </main>
   </div>
@@ -42,11 +43,18 @@
   <div id="app-view" class="app-shell" hidden>
     <header class="topbar">
       <div class="topbar-title">
-        <img class="topbar-logo" src="sissi.svg" alt="SiSSi" width="32" height="32">
-        <h1>SiSSi Admin</h1>
+        <img class="topbar-logo" src="sissi.svg" alt="" width="32" height="32">
+        <h1 data-i18n="app.title">SiSSi Admin</h1>
       </div>
       <div class="topbar-actions">
-        <button id="logout-btn" type="button" class="btn">Log out</button>
+        <label class="lang-picker"><span class="visually-hidden" data-i18n="lang.label">Language</span>
+          <select id="lang-switch" aria-label="Language">
+            <option value="fi">Suomi</option>
+            <option value="sv">Svenska</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <button id="logout-btn" type="button" class="btn" data-i18n="top.logout">Log out</button>
       </div>
     </header>
 
@@ -56,39 +64,39 @@
     <main class="workspace container">
       <aside class="screens-panel" aria-label="Screens and views">
         <div class="create-row">
-          <button id="new-screen-btn" type="button" class="btn btn-primary create-btn">Create</button>
-          <button id="refresh-btn" type="button" class="btn">Refresh</button>
+          <button id="new-screen-btn" type="button" class="btn btn-primary create-btn" data-i18n="side.create">Create</button>
+          <button id="refresh-btn" type="button" class="btn" data-i18n="side.refresh">Refresh</button>
         </div>
 
         <section class="list-section" aria-labelledby="screens-heading">
           <div class="panel-header">
-            <h2 id="screens-heading">Screens</h2>
+            <h2 id="screens-heading" data-i18n="side.screens">Screens</h2>
             <span id="screens-count" class="badge">0</span>
           </div>
-          <input id="screens-filter" type="search" class="list-filter" placeholder="Filter screens" aria-label="Filter screens" autocomplete="off">
+          <input id="screens-filter" type="search" class="list-filter" data-i18n-attrs="placeholder:side.screensFilter;aria-label:side.screensFilter" placeholder="Filter screens" aria-label="Filter screens" autocomplete="off">
           <ul id="screens-list" class="screens-list"></ul>
-          <p id="screens-empty" class="muted empty-note" hidden>No screens yet.</p>
+          <p id="screens-empty" class="muted empty-note" hidden data-i18n="side.screensEmpty">No screens yet.</p>
         </section>
 
         <section class="list-section" aria-labelledby="views-heading">
           <div class="panel-header">
-            <h2 id="views-heading">Views</h2>
+            <h2 id="views-heading" data-i18n="side.views">Views</h2>
             <span id="views-count" class="badge">0</span>
           </div>
-          <input id="views-filter" type="search" class="list-filter" placeholder="Filter views" aria-label="Filter views" autocomplete="off">
-          <select id="views-type" class="list-filter" aria-label="Filter views by type">
-            <option value="">All types</option>
-            <option value="view">View</option>
-            <option value="aggregate">Aggregate</option>
+          <input id="views-filter" type="search" class="list-filter" data-i18n-attrs="placeholder:side.viewsFilter;aria-label:side.viewsFilter" placeholder="Filter views" aria-label="Filter views" autocomplete="off">
+          <select id="views-type" class="list-filter" data-i18n-attrs="aria-label:side.viewsType" aria-label="Filter views by type">
+            <option value="" data-i18n="side.allTypes">All types</option>
+            <option value="view" data-i18n="side.typeView">View</option>
+            <option value="aggregate" data-i18n="side.typeAggregate">Aggregate</option>
           </select>
           <ul id="views-list" class="screens-list"></ul>
-          <p id="views-empty" class="muted empty-note" hidden>No views yet.</p>
+          <p id="views-empty" class="muted empty-note" hidden data-i18n="side.viewsEmpty">No views yet.</p>
         </section>
       </aside>
 
       <section class="detail-panel" aria-label="Selected screen">
         <div id="no-selection" class="empty-state">
-          <p class="muted">Select a screen to inspect or edit its playlist.</p>
+          <p class="muted" data-i18n="detail.select">Select a screen to inspect or edit its playlist.</p>
         </div>
 
         <div id="screen-detail" hidden>
@@ -106,33 +114,33 @@
               <button type="button" id="motion-toggle-btn" class="btn btn-sm motion-toggle-btn" title="Pause preview motion" aria-label="Pause preview motion">&#x23F8;</button>
             </div>
             <div class="detail-actions">
-              <div id="power-override-group" class="power-override-group" role="group" aria-label="Power override" hidden>
-                <button type="button" class="btn btn-sm" data-power-override="auto">Auto</button>
-                <button type="button" class="btn btn-sm" data-power-override="on">On</button>
-                <button type="button" class="btn btn-sm" data-power-override="off">Off</button>
+              <div id="power-override-group" class="power-override-group" role="group" aria-label="Power override" data-i18n-attrs="aria-label:detail.powerGroup" hidden>
+                <button type="button" class="btn btn-sm" data-power-override="auto" data-i18n="detail.power.auto">Auto</button>
+                <button type="button" class="btn btn-sm" data-power-override="on" data-i18n="detail.power.on">On</button>
+                <button type="button" class="btn btn-sm" data-power-override="off" data-i18n="detail.power.off">Off</button>
               </div>
-              <button id="embed-btn" type="button" class="btn" hidden>Embeds</button>
-              <button id="rights-btn" type="button" class="btn">Rights</button>
-              <a id="preview-link" class="btn" target="_blank" rel="noopener noreferrer">Preview &#x2197;</a>
-              <button id="edit-screen-btn" type="button" class="btn">Edit</button>
-              <button id="delete-screen-btn" type="button" class="btn btn-danger">Delete</button>
+              <button id="embed-btn" type="button" class="btn" hidden data-i18n="detail.embeds">Embeds</button>
+              <button id="rights-btn" type="button" class="btn" data-i18n="detail.rights">Rights</button>
+              <a id="preview-link" class="btn" target="_blank" rel="noopener noreferrer"><span data-i18n="detail.preview">Preview</span> &#x2197;</a>
+              <button id="edit-screen-btn" type="button" class="btn" data-i18n="detail.edit">Edit</button>
+              <button id="delete-screen-btn" type="button" class="btn btn-danger" data-i18n="detail.delete">Delete</button>
             </div>
           </div>
 
           <section id="playlist-section" class="playlist-section" aria-labelledby="playlist-heading">
             <div class="panel-header">
-              <h3 id="playlist-heading">Playlist</h3>
+              <h3 id="playlist-heading" data-i18n="playlist.heading">Playlist</h3>
               <span id="playlist-version" class="badge">v0</span>
               <label class="checkbox-inline playlist-thumbs-toggle" title="Show thumbnails in the compact list rows">
                 <input type="checkbox" id="show-compact-thumbs-toggle">
-                Thumbnails
+                <span data-i18n="playlist.thumbs">Thumbnails</span>
               </label>
-              <button type="button" id="purge-expired-btn" class="btn btn-sm" title="Remove entries whose end time has passed">Clear expired</button>
-              <label class="btn btn-sm upload-btn">Upload PNG/MP4
+              <button type="button" id="purge-expired-btn" class="btn btn-sm" title="Remove entries whose end time has passed" data-i18n="playlist.purge">Clear expired</button>
+              <label class="btn btn-sm upload-btn"><span data-i18n="playlist.upload">Upload PNG/MP4</span>
                 <input type="file" id="upload-input" accept="image/png,video/mp4" class="visually-hidden">
               </label>
             </div>
-            <p id="playlist-empty" class="muted empty-note" hidden>This screen has no playlist entries yet.</p>
+            <p id="playlist-empty" class="muted empty-note" hidden data-i18n="playlist.empty">This screen has no playlist entries yet.</p>
             <ul id="entries-list" class="entries-list"></ul>
           </section>
         </div>
@@ -144,20 +152,20 @@
     <form id="screen-form" class="dialog-form" novalidate>
       <div class="dialog-header">
         <h2 id="screen-dialog-title">Create</h2>
-        <button type="button" id="screen-dialog-close" class="btn-icon" aria-label="Close">✕</button>
+        <button type="button" id="screen-dialog-close" class="btn-icon" data-i18n-attrs="aria-label:dialog.close" aria-label="Close">✕</button>
       </div>
 
       <div class="field" id="screen-kind-field">
-        <label for="screen-kind">Kind</label>
+        <label for="screen-kind" data-i18n="dialog.kind">Kind</label>
         <select id="screen-kind" name="kind">
-          <option value="screen">Screen (TV / player)</option>
-          <option value="view">View (web embed)</option>
-          <option value="aggregate">Aggregate (combined views)</option>
+          <option value="screen" data-i18n="dialog.kindScreen">Screen (TV / player)</option>
+          <option value="view" data-i18n="dialog.kindView">View (web embed)</option>
+          <option value="aggregate" data-i18n="dialog.kindAggregate">Aggregate (combined views)</option>
         </select>
       </div>
 
       <div class="field" id="screen-id-field">
-        <label for="screen-id">Screen ID <span aria-hidden="true">*</span></label>
+        <label for="screen-id"><span data-i18n="dialog.id">Screen ID</span> <span aria-hidden="true">*</span></label>
         <input
           id="screen-id"
           name="id"
@@ -174,42 +182,42 @@
       </div>
 
       <div class="field">
-        <label for="screen-name">Name <span aria-hidden="true">*</span></label>
+        <label for="screen-name"><span data-i18n="dialog.name">Name</span> <span aria-hidden="true">*</span></label>
         <input id="screen-name" name="name" type="text" required maxlength="100">
       </div>
 
       <div class="field-row">
         <div class="field">
-          <label for="screen-orientation">Orientation</label>
+          <label for="screen-orientation" data-i18n="dialog.orientation">Orientation</label>
           <select id="screen-orientation" name="orientation">
-            <option value="landscape">Landscape</option>
-            <option value="vertical">Vertical</option>
+            <option value="landscape" data-i18n="dialog.landscape">Landscape</option>
+            <option value="vertical" data-i18n="dialog.vertical">Vertical</option>
           </select>
         </div>
         <div class="field">
-          <label for="screen-default-seconds">Default image seconds</label>
+          <label for="screen-default-seconds" data-i18n="dialog.defaultSeconds">Default image seconds</label>
           <input id="screen-default-seconds" name="defaultImageSeconds" type="number" min="1" max="3600" required value="10">
         </div>
       </div>
 
       <div class="field-row">
         <div class="field">
-          <label for="screen-width">Width (px, optional)</label>
+          <label for="screen-width" data-i18n="dialog.width">Width (px, optional)</label>
           <input id="screen-width" name="width" type="number" min="1" placeholder="e.g. 1920">
         </div>
         <div class="field">
-          <label for="screen-height">Height (px, optional)</label>
+          <label for="screen-height" data-i18n="dialog.height">Height (px, optional)</label>
           <input id="screen-height" name="height" type="number" min="1" placeholder="e.g. 1080">
         </div>
       </div>
 
       <div class="field">
-        <label for="screen-max-video">Max video seconds (optional)</label>
+        <label for="screen-max-video" data-i18n="dialog.maxVideo">Max video seconds (optional)</label>
         <input id="screen-max-video" name="maxVideoSeconds" type="number" min="1" placeholder="No limit">
       </div>
 
       <div class="field" id="screen-background-field">
-        <label for="screen-background">Default background color</label>
+        <label for="screen-background" data-i18n="dialog.background">Default background color</label>
         <div class="color-picker-row">
           <input id="screen-background" name="background" type="text" placeholder="#000000">
           <input id="screen-background-picker" type="color" value="#000000" aria-label="Color picker">
@@ -327,15 +335,15 @@
       <p id="screen-form-error" class="error-banner" role="alert" hidden></p>
 
       <div class="dialog-actions">
-        <button type="button" id="screen-dialog-cancel" class="btn">Cancel</button>
-        <button type="submit" id="screen-dialog-submit" class="btn btn-primary">Save</button>
+        <button type="button" id="screen-dialog-cancel" class="btn" data-i18n="dialog.cancel">Cancel</button>
+        <button type="submit" id="screen-dialog-submit" class="btn btn-primary" data-i18n="dialog.save">Save</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="confirm-dialog" aria-labelledby="confirm-title">
     <form method="dialog" class="dialog-form">
-      <h2 id="confirm-title">Confirm action</h2>
+      <h2 id="confirm-title" data-i18n="confirm.heading">Confirm action</h2>
       <p id="confirm-message" class="muted"></p>
       <div class="dialog-actions">
         <button value="cancel" class="btn" autofocus>Cancel</button>
@@ -346,15 +354,15 @@
 
   <dialog id="rights-dialog" class="rights-dialog" aria-labelledby="rights-dialog-title">
     <div class="dialog-header">
-      <h2 id="rights-dialog-title">Tunnus Rights Keys</h2>
-      <button type="button" id="rights-dialog-close" class="btn-icon" aria-label="Close">&#x2715;</button>
+      <h2 id="rights-dialog-title" data-i18n="rights.heading">Tunnus rights</h2>
+      <button type="button" id="rights-dialog-close" class="btn-icon" data-i18n-attrs="aria-label:dialog.close" aria-label="Close">&#x2715;</button>
     </div>
     <div class="dialog-body">
       <p class="muted">Access rights required in Tunnus to read, write, or operate this screen or view.</p>
       <div id="rights-keys-list" class="rights-keys-list"></div>
     </div>
     <div class="dialog-actions">
-      <button type="button" id="rights-dialog-ok" class="btn">Close</button>
+      <button type="button" id="rights-dialog-ok" class="btn" data-i18n="rights.ok">Close</button>
     </div>
   </dialog>
 

@@ -2,6 +2,11 @@ FROM node:24-slim
 
 WORKDIR /app
 
+# ffmpeg: flash analysis of uploaded video (src/media/flash.mjs). Without it uploads are marked unchecked.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ffmpeg \
+  && rm -rf /var/lib/apt/lists/*
+
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 

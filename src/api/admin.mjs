@@ -10,6 +10,7 @@ import { StateError } from '../state/index.mjs';
 import { hasRight, rightsForTarget } from '../auth/tunnus.mjs';
 import { rightsKeysForTarget } from '../views/embed.mjs';
 import { generateVariants } from '../media/variants.mjs';
+import { analyseFlashes } from '../media/flash.mjs';
 
 const SCREEN_ID_RE = /^[a-z0-9-]{1,40}$/;
 const OPAQUE_ID_RE = /^[A-Za-z0-9_.-]{1,100}$/;
@@ -343,12 +344,19 @@ export function registerAdminRoutes(router, ctx) {
     let item;
     let defaultTitle;
     let screen;
+    let flashCheck = { status: 'not-applicable' };
     const tmpPath = await writeTmp(buf, sniffed.ext);
     try {
       if (sniffed.kind === 'video') {
         const seconds = await mp4Seconds(tmpPath);
         if (screenNow.maxVideoSeconds && seconds > screenNow.maxVideoSeconds) {
           throw new HttpError('VIDEO_TOO_LONG', `Video is ${seconds}s; this screen allows at most ${screenNow.maxVideoSeconds}s`, 422);
+        }
+        // WCAG 2.3.1: refuse video that flashes more than three times in a second. Without ffmpeg the
+        // check is skipped and the upload is marked unchecked (the admin still asks the uploader).
+        flashCheck = await analyseFlashes(tmpPath);
+        if (flashCheck.status === 'flashing') {
+          throw new HttpError('FLASHING', `The video flashes up to ${flashCheck.maxPerSecond} times in one second; WCAG 2.3.1 allows three`, 422);
         }
         item = { mediaId: sha256, ext: 'mp4', kind: 'video', seconds };
         defaultTitle = 'Uploaded video';
@@ -375,7 +383,7 @@ export function registerAdminRoutes(router, ctx) {
     const entry = (await runState(() => state.getScreen(params.screenId))).entries
       .filter((e) => e.mediaId === sha256)
       .at(-1);
-    sendJson(res, 201, { screenId: params.screenId, version: screen.playlistVersion, entry });
+    sendJson(res, 201, { screenId: params.screenId, version: screen.playlistVersion, entry, flashCheck: flashCheck.status });
   });
 
   // Thumbnail for a video entry: a raw PNG (the client grabs the first frame). Stored as media

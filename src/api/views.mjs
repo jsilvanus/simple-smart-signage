@@ -167,6 +167,7 @@ export function registerViewRoutes(router, ctx) {
       nextChangeAt: pl.nextChangeAt,
       embed: view.embed,
       background: view.background ?? 'transparent',
+      headingLevel: view.headingLevel ?? 3,
       entries,
     };
     const cors = corsHeaders(req.headers.origin, view.embed?.allowedOrigins ?? []);

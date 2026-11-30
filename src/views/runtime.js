@@ -108,6 +108,9 @@
     return box;
   }
 
+  // Heading level of the headlines in the current playlist (set by render).
+  var headingLevel = 3;
+
   function figure(entry, L) {
     var block = null;
     if (entry.headline || entry.caption) {
@@ -115,7 +118,7 @@
       if (entry.headline) {
         head = text('div', 'sv-headline', entry.headline);
         head.setAttribute('role', 'heading');
-        head.setAttribute('aria-level', '3');
+        head.setAttribute('aria-level', String(headingLevel));
       }
       block = el('div', { class: 'sv-text' }, [head, entry.caption ? text('p', 'sv-caption', entry.caption) : null]);
     }
@@ -435,6 +438,9 @@
 
   function render(root, playlist, embed, ext) {
     while (root.firstChild) root.removeChild(root.firstChild);
+    // The view's own headline level (2-6), set by the editor; 3 when the playlist does not say.
+    var hl = Number(playlist.headingLevel);
+    headingLevel = hl >= 2 && hl <= 6 ? hl : 3;
     var cfg = embed || {};
     var options = Object.assign({}, cfg.options || {}, { clockOffsetMs: (ext && ext.clockOffsetMs) || 0 });
     var host = root.host || root;

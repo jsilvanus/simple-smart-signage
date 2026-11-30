@@ -156,6 +156,15 @@ function validateColor(val) {
   return s;
 }
 
+/** Heading level for the headlines of a view: 2 to 6, default 3 (a view sits under the host page's own headings). */
+export function validateHeadingLevel(value) {
+  if (value === undefined || value === null) return 3;
+  if (!Number.isInteger(value) || value < 2 || value > 6) {
+    throw new StateError('INVALID_SCREEN', 'headingLevel must be an integer from 2 to 6');
+  }
+  return value;
+}
+
 function validateScreenBackground(color, kind) {
   if (color === undefined || color === null || color === '') {
     return kind === 'screen' ? '#000000' : 'transparent';
@@ -173,6 +182,7 @@ function toScreenView(doc) {
     kind: doc.kind ?? 'screen',
     embed: doc.embed ?? null,
     members: doc.members ?? null,
+    headingLevel: doc.kind && doc.kind !== 'screen' ? (doc.headingLevel ?? 3) : null,
     name: doc.name,
     orientation: doc.orientation,
     background: doc.background ?? ((doc.kind ?? 'screen') === 'screen' ? '#000000' : 'transparent'),
@@ -329,12 +339,14 @@ function validateScreenCreate(input) {
   const embed = kind === 'screen' ? null : validateEmbed(input.embed);
   const members = kind === 'aggregate' ? validateMembers(input.members ?? [], input.id) : null;
   const background = validateScreenBackground(input.background, kind);
+  const headingLevel = kind === 'screen' ? null : validateHeadingLevel(input.headingLevel);
 
   const doc = {
     id: input.id,
     name: input.name,
     orientation,
     background,
+    headingLevel,
     width,
     height,
     defaultImageSeconds,
@@ -399,6 +411,10 @@ function applyScreenPatch(doc, patch) {
   }
   if (patch.background !== undefined) {
     doc.background = validateScreenBackground(patch.background, doc.kind ?? 'screen');
+  }
+  if (patch.headingLevel !== undefined) {
+    if (isScreenDoc(doc)) throw new StateError('INVALID_SCREEN', 'headingLevel is only for views');
+    doc.headingLevel = validateHeadingLevel(patch.headingLevel);
   }
 }
 

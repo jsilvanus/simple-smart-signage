@@ -563,7 +563,7 @@ export function createState(storage, { now = () => new Date(), idGen } = {}) {
       .sort((a, b) => a.id.localeCompare(b.id));
   }
 
-  async function applyPush(screenId, { pushId, mode = 'append', title, items, enabled = false } = {}) {
+  async function applyPush(screenId, { pushId, mode = 'append', title, items, enabled = false, overwriteEntryId = null } = {}) {
     if (!MODES.has(mode)) {
       throw new StateError('INVALID_MODE', `Invalid push mode: ${mode}`);
     }
@@ -607,6 +607,7 @@ export function createState(storage, { now = () => new Date(), idGen } = {}) {
     const texts = items.map((item) => validateItemText(item));
     const windows = items.map((item) => validateEntryWindow(item));
 
+    let createdEntryIds = [];
     const screen = await mutateScreen(screenId, (doc) => {
       if (doc.kind === 'aggregate') {
         throw new StateError('KIND_MISMATCH', 'An aggregate holds views, not items: push to one of its views');
@@ -641,10 +642,19 @@ export function createState(storage, { now = () => new Date(), idGen } = {}) {
         addedAt,
         enabled,
       }));
-      doc.entries = mode === 'replace' ? newEntries : [...doc.entries, ...newEntries];
+      createdEntryIds = newEntries.map((e) => e.entryId);
+      if (overwriteEntryId) {
+        const idx = doc.entries.findIndex((e) => e.entryId === overwriteEntryId);
+        if (idx === -1) {
+          throw new StateError('ENTRY_NOT_FOUND', `Unknown entry: ${overwriteEntryId}`);
+        }
+        doc.entries = [...doc.entries.slice(0, idx), ...newEntries, ...doc.entries.slice(idx + 1)];
+      } else {
+        doc.entries = mode === 'replace' ? newEntries : [...doc.entries, ...newEntries];
+      }
     });
 
-    return { playlistVersion: screen.playlistVersion };
+    return { playlistVersion: screen.playlistVersion, entryIds: createdEntryIds };
   }
 
   async function removeEntry(screenId, entryId) {

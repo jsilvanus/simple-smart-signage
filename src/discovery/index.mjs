@@ -13,8 +13,12 @@ export const MAX_ENTRIES = 200;
 const METADATA_BUDGET_BYTES = 80_000;
 const NAME_MAX = 100;
 const FORMATS = ['png', 'jpeg', 'mp4'];
-const SIGNAGE_CAPABILITIES = ['screen_push', 'playlist_management', 'export_target'];
-const VIEW_CAPABILITIES = ['embed', 'export_target'];
+const SIGNAGE_CAPABILITIES = ['screen_push', 'playlist_management', 'media_library', 'export_target'];
+const VIEW_CAPABILITIES = ['embed', 'media_library', 'export_target'];
+const MEDIA_LIBRARY_METADATA = {
+  playlist_endpoint: '/api/v1/screens/{screenId}',
+  supports_overwrite: true,
+};
 const PUSH_PATH = '/api/v1/push';
 const LANDSCAPE_RESOLUTION = { width: 1920, height: 1080 };
 const VERTICAL_RESOLUTION = { width: 1080, height: 1920 };
@@ -80,6 +84,7 @@ export function exportTargetOf(screen, publicBaseUrl, ingestAuth = null) {
 
 function signageMetadataFor(list, base) {
   return {
+    media_library: MEDIA_LIBRARY_METADATA,
     export_targets: list.map((s) => exportTargetOf(s, base)),
     screens: list.map((s) => s.id),
   };
@@ -87,6 +92,7 @@ function signageMetadataFor(list, base) {
 
 function viewsMetadataFor(list, base, authSpec) {
   return {
+    media_library: MEDIA_LIBRARY_METADATA,
     views: list.map((v) => {
       const root = `${base}/v/${encodeURIComponent(v.id)}`;
       return {

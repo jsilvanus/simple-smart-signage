@@ -119,9 +119,17 @@ async function streamMedia(req, res, status, headers, stream) {
   }
 }
 
+function formatUseAt(startDatetime, endDatetime) {
+  if (!startDatetime && !endDatetime) return null;
+  const start = startDatetime ? String(startDatetime).slice(0, 10) : '';
+  const end = endDatetime ? String(endDatetime).slice(0, 10) : '';
+  return `${start}/${end}`;
+}
+
 /**
  * Registers Step 1 read-only endpoints:
  * - `GET /api/v1/screens` (authenticated)
+ * - `GET /api/v1/screens/:screenId` (authenticated)
  * - `GET /s/:screenId/playlist.json` (public)
  * - `GET /media/:file` (public, Range-capable)
  */
@@ -142,6 +150,72 @@ export function registerReadRoutes(router, ctx) {
     }
     if (kind) list = list.filter((s) => (s.kind ?? 'screen') === kind);
     sendJson(res, 200, { screens: list.map((s) => formatScreen(s, principal)) });
+  });
+
+  router.get('/api/v1/screens/:screenId', async (req, res, { params }) => {
+    auth.applyCors(req, res);
+    const principal = await auth.authenticate(req);
+
+    const { screenId } = params;
+    if (!SCREEN_ID_RE.test(screenId)) {
+      throw new HttpError('SCREEN_NOT_FOUND', `Unknown screen: ${screenId}`, 404);
+    }
+
+    let screen;
+    try {
+      screen = await state.getScreen(screenId);
+    } catch (err) {
+      throw toHttpError(err);
+    }
+
+    auth.assertRights?.(principal, 'read', targetOf(screen));
+
+    const fallbackExts = await resolveMissingExts(storage, screen.entries);
+    const entries = screen.entries.map((e, order) => {
+      const ext = e.ext || fallbackExts?.get(e.mediaId) || 'bin';
+      const thumbnailUrl =
+        e.kind === 'video'
+          ? e.thumbMediaId
+            ? router.url(`/media/${e.thumbMediaId}.${e.thumbExt || 'png'}`)
+            : null
+          : router.url(`/media/${e.mediaId}-480w.webp`);
+
+      return {
+        entryId: e.entryId,
+        order,
+        title: e.title ?? null,
+        kind: e.kind,
+        enabled: e.enabled !== false,
+        seconds: e.seconds,
+        width: e.width ?? null,
+        height: e.height ?? null,
+        mediaId: e.mediaId,
+        ext,
+        assetUrl: router.url(`/media/${e.mediaId}.${ext}`),
+        thumbnailUrl,
+        variants: (e.variants ?? []).map((v) => ({
+          width: v.width,
+          height: v.height,
+          ext: v.ext,
+          url: router.url(`/media/${e.mediaId}-${v.width}w.${v.ext}`),
+        })),
+        canvaDesignId: e.canvaDesignId ?? null,
+        pushId: e.pushId ?? null,
+        addedAt: e.addedAt ?? null,
+        startDatetime: e.startDatetime ?? null,
+        endDatetime: e.endDatetime ?? null,
+        useAt: formatUseAt(e.startDatetime, e.endDatetime),
+        alt: e.alt ?? null,
+        headline: e.headline ?? null,
+        caption: e.caption ?? null,
+        link: e.link ?? null,
+      };
+    });
+
+    sendJson(res, 200, {
+      screen: formatScreen(screen, principal),
+      entries,
+    });
   });
 
   router.get('/s/:screenId/playlist.json', async (req, res, { params }) => {

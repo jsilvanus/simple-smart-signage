@@ -295,3 +295,76 @@ test('GET /api/v1/screens?kind=view lists only views and exposes embed aspect se
     await srv.close();
   }
 });
+
+test('GET /api/v1/screens/:screenId returns ordered playlist entries with media URLs and useAt', async () => {
+  const srv = await setupServer();
+  try {
+    await srv.state.createScreen({ id: 'lobby', name: 'Aula', orientation: 'landscape', defaultImageSeconds: 12 });
+    const shaImg = 'a'.repeat(64);
+    const shaVid = 'b'.repeat(64);
+    const shaThumb = 'c'.repeat(64);
+    await srv.state.applyPush('lobby', {
+      pushId: 'push_1',
+      title: 'Messu',
+      enabled: true,
+      items: [
+        {
+          kind: 'image',
+          mediaId: shaImg,
+          ext: 'png',
+          seconds: 10,
+          width: 1920,
+          height: 1080,
+          canvaDesignId: 'DAG123',
+          variants: [{ width: 480, height: 270, ext: 'webp' }],
+          startDatetime: '2026-12-06T00:00:00.000Z',
+          endDatetime: '2026-12-06T23:59:59.000Z',
+        },
+        {
+          kind: 'video',
+          mediaId: shaVid,
+          ext: 'mp4',
+          seconds: 15,
+          thumbMediaId: shaThumb,
+          thumbExt: 'png',
+        },
+      ],
+    });
+
+    const unauth = await http(srv.base, '/api/v1/screens/lobby');
+    assert.equal(unauth.status, 401);
+
+    const token = srv.fakeCanva.signToken({ brandId: 'brand-ok', aud: 'app-test' });
+    const missing = await http(srv.base, '/api/v1/screens/nope', {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal(missing.status, 404);
+    assert.equal(missing.json.error.code, 'SCREEN_NOT_FOUND');
+
+    const res = await http(srv.base, '/api/v1/screens/lobby', {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.json.screen.id, 'lobby');
+    assert.equal(res.json.entries.length, 2);
+
+    const [first, second] = res.json.entries;
+    assert.equal(first.order, 0);
+    assert.equal(first.title, 'Messu');
+    assert.equal(first.kind, 'image');
+    assert.equal(first.enabled, true);
+    assert.equal(first.assetUrl, `/signage/media/${shaImg}.png`);
+    assert.equal(first.thumbnailUrl, `/signage/media/${shaImg}-480w.webp`);
+    assert.equal(first.variants[0].url, `/signage/media/${shaImg}-480w.webp`);
+    assert.equal(first.canvaDesignId, 'DAG123');
+    assert.equal(first.useAt, '2026-12-06/2026-12-06');
+
+    assert.equal(second.order, 1);
+    assert.equal(second.kind, 'video');
+    assert.equal(second.assetUrl, `/signage/media/${shaVid}.mp4`);
+    assert.equal(second.thumbnailUrl, null);
+    assert.equal(second.useAt, null);
+  } finally {
+    await srv.close();
+  }
+});

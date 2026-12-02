@@ -3,7 +3,7 @@ import { createPushRunner } from '../push/index.mjs';
 import { validateItemText } from '../views/embed.mjs';
 
 const SCREEN_ID_RE = /^[a-z0-9-]{1,40}$/;
-const PUSH_ID_RE = /^[a-zA-Z0-9_-]{1,80}$/;
+const OPAQUE_ID_RE = /^[a-zA-Z0-9_-]{1,80}$/;
 
 function toHttpError(err) {
   if (err instanceof HttpError) return err;
@@ -107,12 +107,18 @@ function validatePushBody(body, config) {
     if (did) page.canvaDesignId = String(did).trim();
   }
 
+  const overwriteEntryId = body.overwriteEntryId ?? null;
+  if (overwriteEntryId !== null && (typeof overwriteEntryId !== 'string' || !OPAQUE_ID_RE.test(overwriteEntryId))) {
+    throw new HttpError('ENTRY_NOT_FOUND', 'Unknown entry', 404);
+  }
+
   return {
     screenId: body.screenId,
     mode,
     enabled,
     title: body.title,
     pages: body.pages,
+    overwriteEntryId,
   };
 }
 
@@ -135,8 +141,16 @@ export function registerPushRoutes(router, ctx) {
         throw new HttpError('KIND_MISMATCH', 'Aggregates cannot receive pushed content', 422);
       }
       const target = { kind: (screen.kind ?? 'screen') === 'screen' ? 'screen' : 'view', id: screen.id };
-      // Content needs sissi:write. Going live (enabled) or replacing needs sissi:operate as well.
-      ctx.auth.assertRights?.(principal, input.enabled || input.mode === 'replace' ? ['write', 'operate'] : 'write', target);
+      let targetEntry = null;
+      if (input.overwriteEntryId) {
+        targetEntry = screen.entries.find((e) => e.entryId === input.overwriteEntryId) ?? null;
+        if (!targetEntry) {
+          throw new HttpError('ENTRY_NOT_FOUND', `Unknown entry: ${input.overwriteEntryId}`, 404);
+        }
+      }
+      // Content needs sissi:write. Going live (enabled), replacing, or overwriting a live entry needs sissi:operate as well.
+      const needsOperate = input.enabled || input.mode === 'replace' || (targetEntry && targetEntry.enabled !== false);
+      ctx.auth.assertRights?.(principal, needsOperate ? ['write', 'operate'] : 'write', target);
       const push = await runner.enqueue(input);
       sendJson(
         res,
@@ -159,7 +173,7 @@ export function registerPushRoutes(router, ctx) {
     const principal = await ctx.auth.authenticate(req);
     ctx.auth.assertRights?.(principal, 'read');
 
-    if (typeof params.pushId !== 'string' || !PUSH_ID_RE.test(params.pushId)) {
+    if (typeof params.pushId !== 'string' || !OPAQUE_ID_RE.test(params.pushId)) {
       throw new HttpError('PUSH_NOT_FOUND', 'Unknown push', 404);
     }
 
@@ -177,6 +191,7 @@ export function registerPushRoutes(router, ctx) {
         error: push.error ?? null,
         warnings: push.warnings ?? [],
         playlistVersion: push.playlistVersion ?? null,
+        entryId: push.entryId ?? null,
       });
     } catch (err) {
       throw toHttpError(err);

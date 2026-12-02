@@ -62,6 +62,31 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /screens/{screenId}:
+    get:
+      operationId: getScreenPlaylist
+      parameters:
+        - name: screenId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Screen metadata and ordered playlist entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [screen, entries]
+                properties:
+                  screen: { $ref: '#/components/schemas/Screen' }
+                  entries:
+                    type: array
+                    items: { $ref: '#/components/schemas/Entry' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /push:
     post:
       operationId: createPush
@@ -551,6 +576,9 @@ components:
           default: false
           description: false adds the entries disabled (content publishing, sissi:write). true makes them live at once (sissi:operate). Rights are enforced by the Tunnus work, not yet by this service.
         title: { type: string, minLength: 1, maxLength: 200 }
+        overwriteEntryId:
+          type: string
+          description: Optional entryId on screenId to replace in-place while preserving playlist order.
         pages:
           type: array
           minItems: 1
@@ -690,6 +718,9 @@ components:
           default: false
           description: false adds the entries disabled (content publishing, sissi:write). true makes them live at once (sissi:operate). Rights are enforced by the Tunnus work, not yet by this service.
         title: { type: string, minLength: 1, maxLength: 200 }
+        overwriteEntryId:
+          type: string
+          description: Optional entryId on screenId to replace in-place while preserving playlist order.
         pages:
           type: array
           minItems: 1

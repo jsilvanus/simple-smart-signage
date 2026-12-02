@@ -183,6 +183,7 @@ test('happy path: image + video (including kind omitted) and replace mode', asyn
     // makeMp4 is not a decodable clip, so ffmpeg cannot check it: live, with a warning.
     warnings: ['vid.mp4: Flashing could not be checked (the server cannot run ffmpeg). The video is uploaded unchecked.'],
     playlistVersion: 2,
+    entryId: statusRes.json.entryId,
   });
 
   const playlist = await state.getPlaylist('lobby');
@@ -751,4 +752,56 @@ test('without ffmpeg a pushed video goes live marked unchecked, with a warning i
   assert.match(statusRes.json.warnings[0], /Flashing could not be checked/);
   const entry = (await state.getPlaylist('lobby')).entries.at(-1);
   assert.equal(entry.flashStatus, 'unchecked');
+});
+
+test('POST /api/v1/push with overwriteEntryId replaces target entry in-place and returns entryId', async (t) => {
+  const { srv, dlServer, token } = await setupEnv(t, {
+    routes: {
+      '/a.png': (req, res) => {
+        res.writeHead(200, { 'content-type': 'image/png', 'content-length': PNG_BYTES.length });
+        res.end(PNG_BYTES);
+      },
+    },
+  });
+
+  const post = (body) =>
+    http(srv.base, '/signage/api/v1/push', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+      body: { screenId: 'lobby', title: 'Item', pages: [{ url: `${dlServer.base}/a.png` }], ...body },
+    });
+
+  // Unknown overwriteEntryId fails early with 404 ENTRY_NOT_FOUND.
+  const bad = await post({ overwriteEntryId: 'entry_missing' });
+  assert.equal(bad.status, 404);
+  assert.equal(bad.json.error.code, 'ENTRY_NOT_FOUND');
+
+  // Seed 3 entries.
+  await post({ title: 'First', enabled: true });
+  await post({ title: 'Second', enabled: true });
+  await post({ title: 'Third', enabled: true });
+  await srv.ctx.push.waitForIdle();
+
+  let screen = await srv.ctx.state.getScreen('lobby');
+  assert.equal(screen.entries.length, 3);
+  const [e0, e1, e2] = screen.entries;
+
+  // Overwrite the middle entry in-place.
+  const ow = await post({ title: 'Second Updated', enabled: true, overwriteEntryId: e1.entryId });
+  assert.equal(ow.status, 202);
+  await srv.ctx.push.waitForIdle();
+
+  const statusRes = await http(srv.base, `/signage/api/v1/push/${ow.json.pushId}`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(statusRes.status, 200);
+  assert.equal(statusRes.json.state, 'ready');
+  assert.ok(statusRes.json.entryId);
+
+  screen = await srv.ctx.state.getScreen('lobby');
+  assert.equal(screen.entries.length, 3);
+  assert.equal(screen.entries[0].entryId, e0.entryId);
+  assert.equal(screen.entries[1].entryId, statusRes.json.entryId);
+  assert.equal(screen.entries[1].title, 'Second Updated');
+  assert.equal(screen.entries[2].entryId, e2.entryId);
 });

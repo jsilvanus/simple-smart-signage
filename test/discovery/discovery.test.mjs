@@ -233,7 +233,11 @@ test('builds signage and webview services with the agreed shape', () => {
 
   assert.equal(signage.id, 'sissi-signage');
   assert.equal(signage.type, 'signage');
-  assert.deepEqual(signage.capabilities, ['screen_push', 'playlist_management', 'export_target']);
+  assert.deepEqual(signage.capabilities, ['screen_push', 'playlist_management', 'media_library', 'export_target']);
+  assert.deepEqual(signage.metadata.media_library, {
+    playlist_endpoint: '/api/v1/screens/{screenId}',
+    supports_overwrite: true,
+  });
   assert.deepEqual(signage.auth, { type: 'oidc', client_id: 'sissi', audience: 'https://sissi.example.org' });
   assert.equal(signage.endpoint_url, PUBLIC_BASE);
   assert.deepEqual(signage.metadata.screens, ['hall', 'long']);
@@ -242,7 +246,11 @@ test('builds signage and webview services with the agreed shape', () => {
 
   assert.equal(views.id, 'sissi-views');
   assert.equal(views.type, 'webview');
-  assert.deepEqual(views.capabilities, ['embed', 'export_target']);
+  assert.deepEqual(views.capabilities, ['embed', 'media_library', 'export_target']);
+  assert.deepEqual(views.metadata.media_library, {
+    playlist_endpoint: '/api/v1/screens/{screenId}',
+    supports_overwrite: true,
+  });
   assert.deepEqual(views.auth, { type: 'none' });
   assert.deepEqual(views.metadata.views, [
     {
@@ -276,8 +284,16 @@ test('view export targets carry the oidc ingest auth; the service itself has non
 test('empty lists still produce both services, and entries are capped at 200', () => {
   const dc = loadConfig(discoveryEnv()).discovery;
   const empty = buildDiscoveryServices(dc, []).services;
-  assert.deepEqual(empty[0].metadata, { export_targets: [], screens: [] });
-  assert.deepEqual(empty[1].metadata, { views: [], export_targets: [] });
+  assert.deepEqual(empty[0].metadata, {
+    media_library: { playlist_endpoint: '/api/v1/screens/{screenId}', supports_overwrite: true },
+    export_targets: [],
+    screens: [],
+  });
+  assert.deepEqual(empty[1].metadata, {
+    media_library: { playlist_endpoint: '/api/v1/screens/{screenId}', supports_overwrite: true },
+    views: [],
+    export_targets: [],
+  });
 
   const many = Array.from({ length: MAX_ENTRIES + 5 }, (_, i) => screen({ id: `s${i}`, name: `S${i}` }));
   const { services, truncated } = buildDiscoveryServices(dc, many);

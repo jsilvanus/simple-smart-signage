@@ -40,7 +40,7 @@ export function createPushRunner({ config, storage, state, download, metrics, fl
     backgroundSweeps.add(sweep);
   }
 
-  async function runPush(pushId, { screenId, mode, title, pages, enabled = false }) {
+  async function runPush(pushId, { screenId, mode, title, pages, enabled = false, overwriteEntryId = null }) {
     try {
       await state.updatePush(pushId, {
         state: 'downloading',
@@ -159,12 +159,13 @@ export function createPushRunner({ config, storage, state, download, metrics, fl
         });
       }
 
-      const { playlistVersion } = await state.applyPush(screenId, {
+      const { playlistVersion, entryIds } = await state.applyPush(screenId, {
         pushId,
         mode,
         title,
         items,
         enabled,
+        overwriteEntryId,
       });
 
       await state.updatePush(pushId, {
@@ -174,6 +175,7 @@ export function createPushRunner({ config, storage, state, download, metrics, fl
         error: null,
         warnings,
         playlistVersion,
+        entryId: entryIds?.[0] ?? null,
       });
 
       metrics?.inc('sissi_pushes_total', { state: 'ready' }, 1, 'Total pushes processed');
@@ -194,7 +196,7 @@ export function createPushRunner({ config, storage, state, download, metrics, fl
   }
 
   /** Enqueue a validated push for background execution; throws 429 BUSY if > maxConcurrentPushes. */
-  async function enqueue({ screenId, mode = 'append', title, pages, enabled = false }) {
+  async function enqueue({ screenId, mode = 'append', title, pages, enabled = false, overwriteEntryId = null }) {
     if (activeCount >= maxConcurrentPushes) {
       throw new HttpError('BUSY', 'Too many concurrent pushes', 429);
     }
@@ -208,7 +210,7 @@ export function createPushRunner({ config, storage, state, download, metrics, fl
       throw err;
     }
 
-    const task = runPush(push.pushId, { screenId, mode, title, pages, enabled }).finally(() => {
+    const task = runPush(push.pushId, { screenId, mode, title, pages, enabled, overwriteEntryId }).finally(() => {
       activeCount--;
       activeTasks.delete(task);
     });

@@ -243,6 +243,7 @@ export function registerAdminRoutes(router, ctx) {
       body?.alt !== undefined ||
       body?.headline !== undefined ||
       body?.caption !== undefined ||
+      body?.description !== undefined ||
       body?.link !== undefined;
     const hasSchedule = body?.startDatetime !== undefined || body?.endDatetime !== undefined;
     const hasTitle = body?.title !== undefined;
@@ -301,6 +302,7 @@ export function registerAdminRoutes(router, ctx) {
           headline: body.headline,
           caption: body.caption,
           link: body.link,
+          description: body.description,
         }),
       );
     }
@@ -442,48 +444,53 @@ export function registerAdminRoutes(router, ctx) {
     sendJson(res, 200, entry);
   });
 
-  // Caption track for a video entry: a WebVTT file (UTF-8) with its language as ?lang=.
-  // The player offers it as a <track kind="captions">, so deaf and hard-of-hearing viewers can read the speech.
-  router.put('/api/v1/admin/screens/:screenId/entries/:entryId/captions', async (req, res, { params }) => {
-    assertScreenId(params.screenId);
-    assertOpaqueId(params.entryId, 'ENTRY_NOT_FOUND', 'entry');
-    const screenNow = await runState(() => state.getScreen(params.screenId));
-    await adminAuth.authorize(req, 'write', targetOf(screenNow));
-    const target = screenNow.entries.find((e) => e.entryId === params.entryId);
-    if (!target) throw new HttpError('ENTRY_NOT_FOUND', `Unknown entry: ${params.entryId}`);
-    if (target.kind !== 'video') throw new HttpError('INVALID_KIND', 'Captions are only for video entries', 422);
-    const lang = new URL(req.url, 'http://local').searchParams.get('lang') ?? 'fi';
-    if (!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang)) {
-      throw new HttpError('INVALID_LANG', 'lang must be a language tag such as fi or sv-FI', 422);
-    }
-    const buf = await readRawBody(req, CAPTIONS_MAX_BYTES);
-    if (!isWebVtt(buf)) {
-      throw new HttpError('UNSUPPORTED_TYPE', 'Captions must be a WebVTT file (UTF-8, starting with WEBVTT)', 415);
-    }
-    if (!storage) throw new HttpError('INTERNAL', 'Storage is not configured');
+  // WebVTT tracks of a video entry: captions (speech as text) and audio descriptions (what the picture shows).
+  // Both are a WebVTT file (UTF-8) with its language as ?lang=. Same checks and storage for both.
+  function registerVttTrackRoutes(name, setFn, clearFn, label) {
+    router.put(`/api/v1/admin/screens/:screenId/entries/:entryId/${name}`, async (req, res, { params }) => {
+      assertScreenId(params.screenId);
+      assertOpaqueId(params.entryId, 'ENTRY_NOT_FOUND', 'entry');
+      const screenNow = await runState(() => state.getScreen(params.screenId));
+      await adminAuth.authorize(req, 'write', targetOf(screenNow));
+      const target = screenNow.entries.find((e) => e.entryId === params.entryId);
+      if (!target) throw new HttpError('ENTRY_NOT_FOUND', `Unknown entry: ${params.entryId}`);
+      if (target.kind !== 'video') throw new HttpError('INVALID_KIND', `${label} are only for video entries`, 422);
+      const lang = new URL(req.url, 'http://local').searchParams.get('lang') ?? 'fi';
+      if (!/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang)) {
+        throw new HttpError('INVALID_LANG', 'lang must be a language tag such as fi or sv-FI', 422);
+      }
+      const buf = await readRawBody(req, CAPTIONS_MAX_BYTES);
+      if (!isWebVtt(buf)) {
+        throw new HttpError('UNSUPPORTED_TYPE', `${label} must be a WebVTT file (UTF-8, starting with WEBVTT)`, 415);
+      }
+      if (!storage) throw new HttpError('INTERNAL', 'Storage is not configured');
 
-    const sha256 = sha256Hex(buf);
-    const tmpPath = await writeTmp(buf, 'vtt');
-    try {
-      await storage.putMediaFromFile(sha256, 'vtt', tmpPath, 'text/vtt; charset=utf-8');
-    } finally {
-      await fs.promises.rm(tmpPath, { force: true }).catch(() => {});
-    }
-    const screen = await runState(() =>
-      state.setEntryCaptions(params.screenId, params.entryId, { mediaId: sha256, lang }),
-    );
-    const entry = screen.entries.find((e) => e.entryId === params.entryId);
-    sendJson(res, 200, entry);
-  });
+      const sha256 = sha256Hex(buf);
+      const tmpPath = await writeTmp(buf, 'vtt');
+      try {
+        await storage.putMediaFromFile(sha256, 'vtt', tmpPath, 'text/vtt; charset=utf-8');
+      } finally {
+        await fs.promises.rm(tmpPath, { force: true }).catch(() => {});
+      }
+      const screen = await runState(() => setFn(params.screenId, params.entryId, { mediaId: sha256, lang }));
+      const entry = screen.entries.find((e) => e.entryId === params.entryId);
+      sendJson(res, 200, entry);
+    });
 
-  router.delete('/api/v1/admin/screens/:screenId/entries/:entryId/captions', async (req, res, { params }) => {
-    assertScreenId(params.screenId);
-    assertOpaqueId(params.entryId, 'ENTRY_NOT_FOUND', 'entry');
-    const screenNow = await runState(() => state.getScreen(params.screenId));
-    await adminAuth.authorize(req, 'write', targetOf(screenNow));
-    const screen = await runState(() => state.clearEntryCaptions(params.screenId, params.entryId));
-    sendJson(res, 200, screen.entries.find((e) => e.entryId === params.entryId));
-  });
+    router.delete(`/api/v1/admin/screens/:screenId/entries/:entryId/${name}`, async (req, res, { params }) => {
+      assertScreenId(params.screenId);
+      assertOpaqueId(params.entryId, 'ENTRY_NOT_FOUND', 'entry');
+      const screenNow = await runState(() => state.getScreen(params.screenId));
+      await adminAuth.authorize(req, 'write', targetOf(screenNow));
+      const screen = await runState(() => clearFn(params.screenId, params.entryId));
+      sendJson(res, 200, screen.entries.find((e) => e.entryId === params.entryId));
+    });
+  }
+
+  // The player offers captions as a <track kind="captions">, so deaf and hard-of-hearing viewers can read the speech.
+  registerVttTrackRoutes('captions', (...a) => state.setEntryCaptions(...a), (...a) => state.clearEntryCaptions(...a), 'Captions');
+  // Audio descriptions: a <track kind="descriptions"> that describes what the picture shows.
+  registerVttTrackRoutes('descriptions', (...a) => state.setEntryDescriptions(...a), (...a) => state.clearEntryDescriptions(...a), 'Descriptions');
 
   router.patch('/api/v1/admin/screens/:screenId/pushes/:pushId', async (req, res, { params }) => {
     assertScreenId(params.screenId);

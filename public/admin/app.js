@@ -1452,12 +1452,103 @@ function renderEntries(screen) {
       captionsNodes.push(capWrap);
     }
 
+    // Audio description (video only): a WebVTT track that describes what the picture shows. Uploads are checked on the server.
+    const descriptionsNodes = [];
+    if (entry.kind === 'video') {
+      const descWrap = document.createElement('div');
+      descWrap.className = 'entry-captions';
+      const descStatus = document.createElement('p');
+      descStatus.className = 'hint';
+      descStatus.textContent = entry.descriptionsLang
+        ? tr('descriptions.current', { lang: entry.descriptionsLang })
+        : tr('descriptions.none');
+      const descFile = document.createElement('input');
+      descFile.type = 'file';
+      descFile.accept = '.vtt,text/vtt';
+      descFile.id = `descriptions-input-${entry.entryId}`;
+      const descLabel = document.createElement('label');
+      descLabel.htmlFor = descFile.id;
+      descLabel.textContent = tr('descriptions.file');
+      const descLang = document.createElement('select');
+      descLang.id = `descriptions-lang-${entry.entryId}`;
+      for (const code of ['fi', 'sv', 'en']) {
+        const opt = document.createElement('option');
+        opt.value = code;
+        opt.textContent = code;
+        descLang.append(opt);
+      }
+      descLang.value = entry.descriptionsLang && ['fi', 'sv', 'en'].includes(entry.descriptionsLang) ? entry.descriptionsLang : 'fi';
+      const descLangLabel = document.createElement('label');
+      descLangLabel.htmlFor = descLang.id;
+      descLangLabel.textContent = tr('descriptions.lang');
+      const descUpload = document.createElement('button');
+      descUpload.type = 'button';
+      descUpload.className = 'btn btn-sm';
+      descUpload.textContent = tr('descriptions.upload');
+      descUpload.disabled = state.busy;
+      descUpload.addEventListener('click', async () => {
+        const file = descFile.files?.[0];
+        if (!file) {
+          setError(tr('descriptions.pickFile'));
+          return;
+        }
+        setError('');
+        setStatus('');
+        state.busy = true;
+        render();
+        try {
+          const path = `/admin/screens/${encodeURIComponent(screen.id)}/entries/${encodeURIComponent(entry.entryId)}/descriptions?lang=${encodeURIComponent(descLang.value)}`;
+          const res = await fetch(apiUrl(base, path), {
+            method: 'PUT',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'text/vtt', 'X-Sissi-Admin': '1' },
+            body: file,
+          });
+          if (!res.ok) {
+            const data = await res.json().catch(() => null);
+            throw new Error(extractErrorMessage(data, `Audio description upload failed (${res.status})`));
+          }
+          setStatus(tr('descriptions.done'));
+          await loadScreens();
+        } catch (err) {
+          setError(err.message);
+        } finally {
+          state.busy = false;
+          render();
+        }
+      });
+      const descRemove = document.createElement('button');
+      descRemove.type = 'button';
+      descRemove.className = 'btn btn-sm';
+      descRemove.textContent = tr('descriptions.remove');
+      descRemove.disabled = state.busy || !entry.descriptionsLang;
+      descRemove.addEventListener('click', async () => {
+        setError('');
+        setStatus('');
+        state.busy = true;
+        render();
+        try {
+          await apiFetch(`/admin/screens/${encodeURIComponent(screen.id)}/entries/${encodeURIComponent(entry.entryId)}/descriptions`, { method: 'DELETE' });
+          setStatus(tr('descriptions.removed'));
+          await loadScreens();
+        } catch (err) {
+          setError(err.message);
+        } finally {
+          state.busy = false;
+          render();
+        }
+      });
+      descWrap.append(descStatus, descLabel, descFile, descLangLabel, descLang, descUpload, descRemove);
+      descriptionsNodes.push(descWrap);
+    }
+
     const sections = [
       entrySection('Overview', preview),
       entrySection('Upload & Media', uploadInfo),
       entrySection('Schedule', schedForm),
       entrySection('Playback', ...playbackNodes),
       ...(captionsNodes.length ? [entrySection('Captions', ...captionsNodes)] : []),
+      ...(descriptionsNodes.length ? [entrySection('Audio description', ...descriptionsNodes)] : []),
     ];
 
     // 5. Text (views only)
@@ -1486,6 +1577,15 @@ function renderEntries(screen) {
       altInput.addEventListener('input', syncAltWarn);
       altInput.setAttribute('aria-describedby', altWarn.id);
       syncAltWarn();
+      // Text description (video only): what the picture shows, for people who cannot see it. Shown on the page.
+      let descriptionInput = null;
+      if (entry.kind === 'video') {
+        descriptionInput = document.createElement('textarea');
+        descriptionInput.maxLength = 2000;
+        descriptionInput.rows = 4;
+        descriptionInput.value = entry.description ?? '';
+        descriptionInput.id = `description-${entry.entryId}`;
+      }
       const linkInput = mkText('url', 2048, entry.link);
       linkInput.placeholder = 'https://...';
       const saveTextBtn = document.createElement('button');
@@ -1498,6 +1598,7 @@ function renderEntries(screen) {
         entryField('Caption', captionInput),
         entryField('Alt text (what the image shows; leave empty only if it is decoration)', altInput),
         altWarn,
+        ...(descriptionInput ? [entryField(`${tr('text.description')} (${tr('text.descriptionHint')})`, descriptionInput)] : []),
         entryField('Link', linkInput),
         saveTextBtn,
       );
@@ -1515,6 +1616,7 @@ function renderEntries(screen) {
               alt: altInput.value || null,
               caption: captionInput.value || null,
               link: linkInput.value || null,
+              ...(descriptionInput ? { description: descriptionInput.value || null } : {}),
             },
           });
           await loadScreens();

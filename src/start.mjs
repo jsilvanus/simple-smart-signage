@@ -12,8 +12,16 @@ import { createAdminAuth } from './admin-auth/index.mjs';
 import { createAdminOidc } from './admin-oidc/index.mjs';
 import { createPowerManager } from './power/manager.mjs';
 import { createDiscovery } from './discovery/index.mjs';
+import { assertImageBackendReady } from './media/image-backend.mjs';
 
 const config = loadConfig(process.env);
+// Fails loudly when WORK_BACKEND cannot work (fleet without FFFLEET_URL, local without sharp).
+try {
+  await assertImageBackendReady(config.imageBackend);
+} catch (err) {
+  console.error(`sissi: ${err.message}`);
+  process.exit(1);
+}
 const metrics = createMetrics();
 const storage = createStorage(config.storage);
 const state = createState(storage);

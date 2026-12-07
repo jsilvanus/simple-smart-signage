@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { HttpError, ERROR_STATUS } from '../router.mjs';
 import { scrubUrl } from '../download/index.mjs';
-import { generateVariants } from '../media/variants.mjs';
+import { getImageBackend } from '../media/image-backend.mjs';
 import { flashWarningText } from '../media/flash.mjs';
 import { checkVideoFlashes } from '../media/fleet-flash.mjs';
 
@@ -117,17 +117,17 @@ export function createPushRunner({ config, storage, state, download, metrics, fl
             if (text) warnings.push(`${page.url.split('?')[0].split('/').pop()}: ${text}`);
           }
 
+          // The original is stored first: the fleet (WORK_BACKEND=fleet) reads it from its URL.
+          await storage.putMediaFromFile(dl.sha256, dl.ext, dl.tmpPath, dl.contentType);
           let variants = [];
           let width = null;
           let height = null;
           if (dl.kind === 'image') {
-            const varRes = await generateVariants(dl.tmpPath, dl.sha256, storage);
+            const varRes = await getImageBackend(config).variantsForUpload({ storage, sha256: dl.sha256, ext: dl.ext, input: dl.tmpPath });
             variants = varRes.variants;
             width = varRes.width;
             height = varRes.height;
           }
-
-          await storage.putMediaFromFile(dl.sha256, dl.ext, dl.tmpPath, dl.contentType);
           items.push({
             mediaId: dl.sha256,
             ext: dl.ext,

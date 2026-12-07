@@ -29,6 +29,7 @@
     '.sissi-view .sv-stage .sv-text { position: absolute; left: 0; right: 0; bottom: 0; padding: 1.6em .9em .7em; color: #fff; background: rgba(0,0,0,.7); text-shadow: 0 1px 2px rgba(0,0,0,.5); }',
     '.sissi-view .sv-headline { margin: 0; font-size: clamp(1.1rem, 2.6vw, 1.9rem); font-weight: 700; line-height: 1.2; }',
     '.sissi-view .sv-caption { margin: .25em 0 0; font-size: clamp(.85rem, 1.7vw, 1.15rem); font-weight: 400; line-height: 1.35; }',
+    '.sissi-view .sv-description { margin: .25em 0 0; font-size: clamp(.8rem, 1.5vw, 1.05rem); font-style: italic; line-height: 1.35; opacity: .95; }',
     '.sissi-view.is-fit .sv-stage { transition: aspect-ratio .3s ease; }',
     '@media (prefers-reduced-motion: reduce) { .sissi-view.is-fit .sv-stage { transition: none; } }',
     '.sissi-view.is-fit .sv-grid .sv-media { aspect-ratio: auto; }',
@@ -77,6 +78,7 @@
 
   // Names shown in the browser's caption menu, in the language of the caption file.
   var CAPTION_LABELS = { fi: 'Suomi', sv: 'Svenska', en: 'English' };
+  var DESCRIPTION_LABELS = { fi: 'Kuvailu', sv: 'Bildbeskrivning', en: 'Audio description' };
 
   function media(entry) {
     var box = el('div', { class: 'sv-media' });
@@ -95,6 +97,19 @@
           label: CAPTION_LABELS[entry.captionsLang] || entry.captionsLang || 'Tekstitys',
           default: '',
         }));
+      }
+      if (entry.descriptionsUrl) {
+        // Audio description: a text track of what the picture shows. Not turned on by default; the player offers it.
+        v.appendChild(el('track', {
+          kind: 'descriptions',
+          src: entry.descriptionsUrl,
+          srclang: entry.descriptionsLang || 'fi',
+          label: DESCRIPTION_LABELS[entry.descriptionsLang] || entry.descriptionsLang || 'Kuvailu',
+        }));
+      }
+      if (entry.description) {
+        // The same description as text on the page, linked to the video for screen readers.
+        v.setAttribute('aria-describedby', 'sv-desc-' + entry.entryId);
       }
       box.appendChild(v);
     } else {
@@ -121,6 +136,11 @@
         head.setAttribute('aria-level', String(headingLevel));
       }
       block = el('div', { class: 'sv-text' }, [head, entry.caption ? text('p', 'sv-caption', entry.caption) : null]);
+    }
+    if (entry.kind === 'video' && entry.description) {
+      var desc = text('p', 'sv-description', entry.description);
+      desc.id = 'sv-desc-' + entry.entryId;
+      block = el('div', { class: 'sv-text' }, [head, entry.caption ? text('p', 'sv-caption', entry.caption) : null, desc]);
     }
     var fig = el('figure', null, [media(entry), block]);
     if (entry.link) {

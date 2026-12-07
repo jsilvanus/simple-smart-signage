@@ -665,6 +665,59 @@ test('a WebVTT caption track can be attached to a video entry, checked, counted 
   assert.equal(cleared.captionsExt, undefined);
 });
 
+test('an audio-description track and a text description can be set on a video entry', async (t) => {
+  const srv = await setupAdminServer();
+  t.after(srv.close);
+  await srv.state.createScreen({ id: 'news', name: 'News', kind: 'view', embed: {} });
+  const { cookie } = await loginCookie(srv.base);
+  const up = await fetch(`${srv.base}/signage/api/v1/admin/screens/news/uploads`, {
+    method: 'POST',
+    headers: { cookie, 'x-sissi-admin': '1', 'content-type': 'video/mp4', 'x-upload-title': 'Intro' },
+    body: minimalMp4(),
+  });
+  const { entry } = await up.json();
+  const base = `${srv.base}/signage/api/v1/admin/screens/news/entries/${entry.entryId}/descriptions`;
+  const vtt = Buffer.from('WEBVTT\n\n00:00:00.000 --> 00:00:04.000\nPastori seisoo alttarin edessä.\n', 'utf8');
+
+  const notVtt = await fetch(`${base}?lang=fi`, {
+    method: 'PUT',
+    headers: { cookie, 'x-sissi-admin': '1', 'content-type': 'text/vtt' },
+    body: Buffer.from('plain text\n'),
+  });
+  assert.equal(notVtt.status, 415);
+
+  const put = await fetch(`${base}?lang=fi`, {
+    method: 'PUT',
+    headers: { cookie, 'x-sissi-admin': '1', 'content-type': 'text/vtt' },
+    body: vtt,
+  });
+  assert.equal(put.status, 200);
+  const withDesc = await put.json();
+  assert.equal(withDesc.descriptionsExt, 'vtt');
+  assert.equal(withDesc.descriptionsLang, 'fi');
+  assert.equal(withDesc.captionsMediaId, undefined, 'descriptions must not touch the caption track');
+  assert.ok((await srv.state.referencedMedia()).has(`${withDesc.descriptionsMediaId}.vtt`));
+
+  const patch = await http(srv.base, `/signage/api/v1/admin/screens/news/entries/${entry.entryId}`, {
+    method: 'PATCH',
+    headers: { cookie, 'x-sissi-admin': '1' },
+    body: { description: 'Pastori seisoo alttarin edessä ja puhuu.' },
+  });
+  assert.equal(patch.status, 200);
+  assert.equal(patch.json.description, 'Pastori seisoo alttarin edessä ja puhuu.');
+
+  const tooLong = await http(srv.base, `/signage/api/v1/admin/screens/news/entries/${entry.entryId}`, {
+    method: 'PATCH',
+    headers: { cookie, 'x-sissi-admin': '1' },
+    body: { description: 'x'.repeat(2001) },
+  });
+  assert.equal(tooLong.status, 422);
+
+  const del = await fetch(base, { method: 'DELETE', headers: { cookie, 'x-sissi-admin': '1' } });
+  assert.equal(del.status, 200);
+  assert.equal((await del.json()).descriptionsMediaId, undefined);
+});
+
 test('PATCH entry supports updating view text fields (headline, alt, caption, link)', async (t) => {
   const srv = await setupAdminServer();
   t.after(srv.close);

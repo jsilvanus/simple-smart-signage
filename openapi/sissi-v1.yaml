@@ -231,6 +231,30 @@ paths:
       security: [{ adminCookie: [] }]
       responses:
         '200': { description: The updated entry }
+  /admin/screens/{screenId}/entries/{entryId}/descriptions:
+    parameters:
+      - { name: screenId, in: path, required: true, schema: { type: string } }
+      - { name: entryId, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: adminPutEntryDescriptions
+      description: Attach a WebVTT audio-description track to a video entry (describes what the picture shows; exposed to views as descriptionsUrl). The body is the raw .vtt file (UTF-8, starting with WEBVTT, at most 256 KB). Replaces any earlier track. Never published without a human review.
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: lang, in: query, required: false, schema: { type: string, default: fi, example: sv-FI }, description: Language tag of the description file }
+      requestBody:
+        content:
+          text/vtt:
+            schema: { type: string, format: binary }
+      responses:
+        '200': { description: The updated entry, with descriptionsUrl exposed to views }
+        '415': { description: Not a WebVTT file }
+        '422': { description: Not a video entry, or invalid lang }
+    delete:
+      operationId: adminDeleteEntryDescriptions
+      description: Remove the audio-description track of a video entry.
+      security: [{ adminCookie: [] }]
+      responses:
+        '200': { description: The updated entry }
   /admin/screens/{screenId}/entries/{entryId}:
     parameters:
       - { name: screenId, in: path, required: true, schema: { type: string } }

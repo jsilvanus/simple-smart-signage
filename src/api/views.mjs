@@ -105,6 +105,13 @@ export function registerViewRoutes(router, ctx) {
         pub.captionsUrl = `${origin}${router.url(`/media/${e.captionsMediaId}.${e.captionsExt}`)}`;
         pub.captionsLang = e.captionsLang ?? null;
       }
+      if (e.kind === 'video' && e.descriptionsMediaId && e.descriptionsExt) {
+        pub.descriptionsUrl = `${origin}${router.url(`/media/${e.descriptionsMediaId}.${e.descriptionsExt}`)}`;
+        pub.descriptionsLang = e.descriptionsLang ?? null;
+      }
+      if (e.kind === 'video') {
+        pub.description = e.description ?? null;
+      }
       if (e.kind === 'image') {
         const variants = Array.isArray(e.variants) && e.variants.length > 0
           ? e.variants.map((v) => ({

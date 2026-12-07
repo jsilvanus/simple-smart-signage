@@ -156,6 +156,16 @@ function validateColor(val) {
   return s;
 }
 
+/** Text description of what a video shows (for people who cannot see it): up to 2000 characters, or null. */
+const DESCRIPTION_MAX_CHARS = 2000;
+function validateDescriptionText(value) {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string' || value.length > DESCRIPTION_MAX_CHARS) {
+    throw new StateError('INVALID_PAGES', `description must be text up to ${DESCRIPTION_MAX_CHARS} characters`);
+  }
+  return value.trim() || null;
+}
+
 /** Heading level for the headlines of a view: 2 to 6, default 3 (a view sits under the host page's own headings). */
 export function validateHeadingLevel(value) {
   if (value === undefined || value === null) return 3;
@@ -834,6 +844,12 @@ export function createState(storage, { now = () => new Date(), idGen } = {}) {
         link: textPatch.link !== undefined ? textPatch.link : entry.link,
       };
       Object.assign(entry, validateItemText(next));
+      if (textPatch.description !== undefined) {
+        if (entry.kind !== 'video') {
+          throw new StateError('INVALID_KIND', 'A text description is only for video entries');
+        }
+        entry.description = validateDescriptionText(textPatch.description);
+      }
     });
   }
 
@@ -904,6 +920,41 @@ export function createState(storage, { now = () => new Date(), idGen } = {}) {
       }
       entry.thumbMediaId = mediaId;
       entry.thumbExt = ext;
+    });
+  }
+
+  /** Attach a WebVTT audio-description track (already stored as media) to a video entry. */
+  async function setEntryDescriptions(screenId, entryId, { mediaId, lang } = {}) {
+    if (typeof mediaId !== 'string' || !mediaId) {
+      throw new StateError('INVALID_PAGES', 'Descriptions need a stored media id');
+    }
+    if (typeof lang !== 'string' || !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang)) {
+      throw new StateError('INVALID_PAGES', 'Descriptions need a language tag such as fi or sv-FI');
+    }
+    return mutateScreen(screenId, (doc) => {
+      const entry = doc.entries.find((e) => e.entryId === entryId);
+      if (!entry) {
+        throw new StateError('ENTRY_NOT_FOUND', `Unknown entry: ${entryId}`);
+      }
+      if (entry.kind !== 'video') {
+        throw new StateError('INVALID_KIND', 'Descriptions are only for video entries');
+      }
+      entry.descriptionsMediaId = mediaId;
+      entry.descriptionsExt = 'vtt';
+      entry.descriptionsLang = lang;
+    });
+  }
+
+  /** Remove the audio-description track of a video entry. */
+  async function clearEntryDescriptions(screenId, entryId) {
+    return mutateScreen(screenId, (doc) => {
+      const entry = doc.entries.find((e) => e.entryId === entryId);
+      if (!entry) {
+        throw new StateError('ENTRY_NOT_FOUND', `Unknown entry: ${entryId}`);
+      }
+      delete entry.descriptionsMediaId;
+      delete entry.descriptionsExt;
+      delete entry.descriptionsLang;
     });
   }
 
@@ -1106,6 +1157,9 @@ export function createState(storage, { now = () => new Date(), idGen } = {}) {
         if (entry.captionsMediaId && entry.captionsExt) {
           refs.add(`${entry.captionsMediaId}.${entry.captionsExt}`);
         }
+        if (entry.descriptionsMediaId && entry.descriptionsExt) {
+          refs.add(`${entry.descriptionsMediaId}.${entry.descriptionsExt}`);
+        }
         if (Array.isArray(entry.variants)) {
           for (const v of entry.variants) {
             if (v.mediaId && v.ext) refs.add(`${v.mediaId}.${v.ext}`);
@@ -1217,6 +1271,8 @@ export function createState(storage, { now = () => new Date(), idGen } = {}) {
     setEntryThumbnail,
     setEntryCaptions,
     clearEntryCaptions,
+    setEntryDescriptions,
+    clearEntryDescriptions,
     setPushEnabled,
     removePush,
     getPlaylist,

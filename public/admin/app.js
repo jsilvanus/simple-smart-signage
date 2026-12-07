@@ -1,6 +1,7 @@
 import {
   apiUrl,
   buildScreenPayload,
+  videoNeedsAlternative,
   extractErrorMessage,
   formatAddedAt,
   formatScheduleWindows,
@@ -1371,7 +1372,7 @@ function renderEntries(screen) {
       const capWarn = document.createElement('p');
       capWarn.className = 'hint alt-warning';
       capWarn.textContent = tr('captions.warn');
-      capWarn.hidden = Boolean(entry.captionsLang) || (entry.alt ?? '').trim() !== '';
+      capWarn.hidden = !videoNeedsAlternative(entry);
       const capFile = document.createElement('input');
       capFile.type = 'file';
       capFile.accept = '.vtt,text/vtt';
@@ -1573,18 +1574,31 @@ function renderEntries(screen) {
       altWarn.textContent = entry.kind === 'video'
         ? 'No alt text: add a caption or description if the video carries information.'
         : 'No alt text: screen-reader users will not hear what this image shows.';
-      const syncAltWarn = () => { altWarn.hidden = altInput.value.trim() !== ''; };
+      let descriptionInput = null;
+      const syncAltWarn = () => {
+        if (entry.kind === 'video') {
+          altWarn.hidden = !videoNeedsAlternative({
+            kind: 'video',
+            alt: altInput.value,
+            description: descriptionInput ? descriptionInput.value : entry.description,
+            captionsLang: entry.captionsLang,
+            descriptionsLang: entry.descriptionsLang,
+          });
+        } else {
+          altWarn.hidden = altInput.value.trim() !== '';
+        }
+      };
       altInput.addEventListener('input', syncAltWarn);
       altInput.setAttribute('aria-describedby', altWarn.id);
       syncAltWarn();
       // Text description (video only): what the picture shows, for people who cannot see it. Shown on the page.
-      let descriptionInput = null;
       if (entry.kind === 'video') {
         descriptionInput = document.createElement('textarea');
         descriptionInput.maxLength = 2000;
         descriptionInput.rows = 4;
         descriptionInput.value = entry.description ?? '';
         descriptionInput.id = `description-${entry.entryId}`;
+        descriptionInput.addEventListener('input', syncAltWarn);
       }
       const linkInput = mkText('url', 2048, entry.link);
       linkInput.placeholder = 'https://...';

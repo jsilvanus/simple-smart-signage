@@ -65,6 +65,19 @@ export function formatScheduleWindows(windows) {
 }
 
 /**
+ * True when a video entry has no text alternative of any kind: no alt text, no text description,
+ * no caption track and no audio-description track. The editor warns about it (saving is never blocked).
+ * Images and other kinds are never flagged here.
+ */
+export function videoNeedsAlternative(entry = {}) {
+  if (!entry || entry.kind !== 'video') return false;
+  const hasAlt = String(entry.alt ?? '').trim() !== '';
+  const hasText = String(entry.description ?? '').trim() !== '';
+  const hasTrack = Boolean(entry.captionsLang || entry.descriptionsLang);
+  return !(hasAlt || hasText || hasTrack);
+}
+
+/**
  * Build a ScreenInput object from form values.
  * Empty optional numeric fields (width, height, maxVideoSeconds) become null.
  */

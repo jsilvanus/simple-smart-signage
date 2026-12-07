@@ -7,8 +7,11 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends ffmpeg \
   && rm -rf /var/lib/apt/lists/*
 
+# LOCAL_PROCESSING=true (default): sharp is installed and WORK_BACKEND=local works.
+# LOCAL_PROCESSING=false: a lean image without sharp; use WORK_BACKEND=fleet (start-up refuses local without sharp).
+ARG LOCAL_PROCESSING=true
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
+RUN if [ "$LOCAL_PROCESSING" = "true" ]; then npm ci --omit=dev; else npm ci --omit=dev --omit=optional; fi
 
 COPY src/ ./src/
 COPY public/ ./public/

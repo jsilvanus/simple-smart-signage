@@ -38,6 +38,8 @@ All supported variables are listed in [`.env.example`](../.env.example). Key pro
 | Variable | Purpose |
 |---|---|
 | `NODE_ENV` | Must be `production` in Compose (`SISSI_ALLOW_PRIVATE_DOWNLOADS=1` is refused in production). |
+| `WORK_BACKEND` | Optional, default `local`. `local`: image variants (WebP ladder on upload, on-demand sizes) are made with sharp in this process. `fleet`: they are made by an fffleet `image` job (needs `FFFLEET_URL`; the worker needs `FFFLEET_EXECUTORS=fffleet-executors`). A fleet failure falls back to local when sharp is installed. Start-up refuses `local` without sharp and `fleet` without `FFFLEET_URL`. Nothing is removed from the local path. |
+| `LOCAL_PROCESSING` (build arg) | Docker build arg, default `true` (sharp installed). `false` builds a lean image without sharp for `WORK_BACKEND=fleet`. |
 | `FFFLEET_URL` / `FFFLEET_TOKEN` | Optional. When set, pushed video is checked for flashing on the fffleet fleet (`flash-analysis` job, inline report) with the local ffmpeg check as fallback. Needs a fleet with the `flash-analysis` job type (fffleet 2.5 or later, not yet released). Nothing is refused either way: flashing video goes up with a warning. Uploads are stored first, then checked from their public media URL (https only). |
 | `SISSI_BASE_URL` | Public base URL including prefix, e.g. `https://example.org/signage`. |
 | `SISSI_PUBLIC_PATH` | Path prefix served by Traefik (default `/signage`; empty or `/` for root). |

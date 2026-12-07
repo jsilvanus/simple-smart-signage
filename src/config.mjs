@@ -1,4 +1,5 @@
 import { fleetFlashFromEnv } from './media/fleet-flash.mjs';
+import { imageBackendFromEnv } from './media/image-backend.mjs';
 
 // Parses and validates all environment variables (plan sections 4.1, 6, 11).
 // loadConfig(env) is pure: it throws ConfigError listing every problem.
@@ -287,6 +288,13 @@ export function loadConfig(env = process.env) {
     };
   }
 
+  let imageBackend = { mode: 'local', fleetUrl: null, fleetToken: null };
+  try {
+    imageBackend = imageBackendFromEnv(env);
+  } catch (err) {
+    problems.push(err.message);
+  }
+
   const config = {
     authMode,
     tunnus,
@@ -323,6 +331,7 @@ export function loadConfig(env = process.env) {
     allowPrivateDownloads,
     agentTokens,
     flashFleet: fleetFlashFromEnv(env),
+    imageBackend,
     powerRouters,
     powerPollSeconds: int('SISSI_POWER_POLL_SECONDS', 60, { min: 1 }),
     powerDataDir: str('SISSI_POWER_DATA_DIR'),

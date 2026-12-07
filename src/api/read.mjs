@@ -1,7 +1,7 @@
 import { pipeline } from 'node:stream/promises';
 import { HttpError, sendJson } from '../router.mjs';
 import { hasRight, rightsForTarget } from '../auth/tunnus.mjs';
-import { getOrGenerateVariant } from '../media/variants.mjs';
+import { getImageBackend } from '../media/image-backend.mjs';
 
 const SCREEN_ID_RE = /^[a-z0-9-]{1,40}$/;
 const MEDIA_FILE_RE = /^([0-9a-f]{64})(?:-(\d+w))?\.([a-z0-9]+)$/;
@@ -279,7 +279,7 @@ export function registerReadRoutes(router, ctx) {
     if (!rangeHeader) {
       let media = await storage.getMedia(mediaId, ext);
       if (!media && variantTag) {
-        media = await getOrGenerateVariant(storage, sha256, variantTag, ext);
+        media = await getImageBackend(ctx.config).variant({ storage, sha256, variantTag, ext });
       }
       if (!media) {
         throw new HttpError('NOT_FOUND', 'Not found');
@@ -303,7 +303,7 @@ export function registerReadRoutes(router, ctx) {
 
     let stat = await storage.statMedia(mediaId, ext);
     if (!stat && variantTag) {
-      const generated = await getOrGenerateVariant(storage, sha256, variantTag, ext);
+      const generated = await getImageBackend(ctx.config).variant({ storage, sha256, variantTag, ext });
       if (generated) {
         stat = await storage.statMedia(mediaId, ext);
       }

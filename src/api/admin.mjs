@@ -9,7 +9,7 @@ import { ERROR_STATUS, HttpError, sendJson } from '../router.mjs';
 import { StateError } from '../state/index.mjs';
 import { hasRight, rightsForTarget } from '../auth/tunnus.mjs';
 import { rightsKeysForTarget } from '../views/embed.mjs';
-import { generateVariants } from '../media/variants.mjs';
+import { getImageBackend } from '../media/image-backend.mjs';
 import { flashStatusOf, flashWarningText } from '../media/flash.mjs';
 import { checkVideoFlashes } from '../media/fleet-flash.mjs';
 
@@ -375,18 +375,15 @@ export function registerAdminRoutes(router, ctx) {
         item = { mediaId: sha256, ext: 'mp4', kind: 'video', seconds, flashStatus: null };
         defaultTitle = 'Uploaded video';
       } else {
-        const varRes = await generateVariants(buf, sha256, storage);
-        item = {
-          mediaId: sha256,
-          ext: 'png',
-          kind: 'image',
-          width: varRes.width,
-          height: varRes.height,
-          variants: varRes.variants,
-        };
+        // Variants are made after the original is stored (below): the fleet reads it from its URL.
+        item = { mediaId: sha256, ext: 'png', kind: 'image', width: null, height: null, variants: [] };
         defaultTitle = 'Uploaded PNG';
       }
       await storage.putMediaFromFile(sha256, sniffed.ext, tmpPath, sniffed.contentType);
+      if (sniffed.kind === 'image') {
+        const varRes = await getImageBackend(config).variantsForUpload({ storage, sha256, ext: sniffed.ext, input: buf });
+        Object.assign(item, { width: varRes.width, height: varRes.height, variants: varRes.variants });
+      }
       if (sniffed.kind === 'video') {
         const inputUrl = `${new URL(config.baseUrl).origin}${router.url(`/media/${sha256}.mp4`)}`;
         flashCheck = await checkVideoFlashes({ fleet: config.flashFleet, sha256, tmpPath, inputUrl });

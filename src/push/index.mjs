@@ -142,6 +142,7 @@ export function createPushRunner({ config, storage, state, download, metrics, fl
             headline: page.headline,
             caption: page.caption,
             link: page.link,
+            printId: page.printId ?? null,
             startDatetime: page.startDatetime,
             endDatetime: page.endDatetime,
           });

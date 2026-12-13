@@ -244,7 +244,8 @@ export function registerAdminRoutes(router, ctx) {
       body?.headline !== undefined ||
       body?.caption !== undefined ||
       body?.description !== undefined ||
-      body?.link !== undefined;
+      body?.link !== undefined ||
+      body?.printId !== undefined;
     const hasSchedule = body?.startDatetime !== undefined || body?.endDatetime !== undefined;
     const hasTitle = body?.title !== undefined;
     const hasBg = body?.background !== undefined;
@@ -302,6 +303,7 @@ export function registerAdminRoutes(router, ctx) {
           headline: body.headline,
           caption: body.caption,
           link: body.link,
+          printId: body.printId,
           description: body.description,
         }),
       );

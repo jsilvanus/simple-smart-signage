@@ -1602,6 +1602,11 @@ function renderEntries(screen) {
       }
       const linkInput = mkText('url', 2048, entry.link);
       linkInput.placeholder = 'https://...';
+      // SiPSi leaflet id: a "Tulosta" button on this slide sends the visitor to the print page for it (docs/print.md).
+      const printInput = mkText('text', 64, entry.printId);
+      printInput.placeholder = 'esite-123';
+      printInput.pattern = '[A-Za-z0-9_\\-]{1,64}';
+      printInput.title = 'Letters, digits, hyphens and underscores';
       const saveTextBtn = document.createElement('button');
       saveTextBtn.type = 'submit';
       saveTextBtn.className = 'btn btn-sm';
@@ -1614,6 +1619,7 @@ function renderEntries(screen) {
         altWarn,
         ...(descriptionInput ? [entryField(`${tr('text.description')} (${tr('text.descriptionHint')})`, descriptionInput)] : []),
         entryField('Link', linkInput),
+        entryField('Tulostettava esite (SiPSi-id)', printInput),
         saveTextBtn,
       );
       textForm.addEventListener('submit', async (ev) => {
@@ -1630,6 +1636,7 @@ function renderEntries(screen) {
               alt: altInput.value || null,
               caption: captionInput.value || null,
               link: linkInput.value || null,
+              printId: printInput.value.trim() || null,
               ...(descriptionInput ? { description: descriptionInput.value || null } : {}),
             },
           });

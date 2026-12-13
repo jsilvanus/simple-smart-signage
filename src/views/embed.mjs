@@ -10,6 +10,12 @@ const MAX_MEMBERS = 50;
 
 const TEXT_LIMITS = Object.freeze({ alt: 300, headline: 120, caption: 500 });
 
+/**
+ * A SiPSi leaflet id (docs/print.md). 1-64 letters, digits, hyphens or underscores; a UUID is one such string.
+ * Sissi never sends this to SiPSi as a credential: it is only a leaflet reference in the print link.
+ */
+export const PRINT_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
 function invalid(message) {
   return new HttpError('INVALID_SCREEN', message, 422);
 }
@@ -70,6 +76,20 @@ export function rightsKeysForTarget(id, kind) {
   return ['read', 'write', 'operate'].map((action) => `sissi:${action}:${scopeKind}:${id}`);
 }
 
+/** A SiPSi leaflet id, or null when absent. Anything else is refused (422 INVALID_PRINT_ID). */
+export function validatePrintId(value) {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string' || !PRINT_ID_RE.test(value)) {
+    throw new HttpError('INVALID_PRINT_ID', 'printId must be 1-64 letters, digits, hyphens or underscores (a SiPSi leaflet id)', 422);
+  }
+  return value;
+}
+
+/** Public copy of a stored printId: a value that does not match the pattern is dropped, never sent. */
+export function sanitisePrintId(value) {
+  return typeof value === 'string' && PRINT_ID_RE.test(value) ? value : null;
+}
+
 /** Text fields of one item. All optional; text is plain text, never HTML. */
 export function validateItemText(input = {}) {
   const src = input ?? {};
@@ -85,6 +105,7 @@ export function validateItemText(input = {}) {
     }
     out[field] = value.trim() || null;
   }
+  out.printId = validatePrintId(src.printId);
   const link = src.link;
   if (link === undefined || link === null || link === '') {
     out.link = null;

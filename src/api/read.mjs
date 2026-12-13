@@ -2,6 +2,7 @@ import { pipeline } from 'node:stream/promises';
 import { HttpError, sendJson } from '../router.mjs';
 import { hasRight, rightsForTarget } from '../auth/tunnus.mjs';
 import { getImageBackend } from '../media/image-backend.mjs';
+import { sanitisePrintId } from '../views/embed.mjs';
 
 const SCREEN_ID_RE = /^[a-z0-9-]{1,40}$/;
 const MEDIA_FILE_RE = /^([0-9a-f]{64})(?:-(\d+w))?\.([a-z0-9]+)$/;
@@ -209,6 +210,7 @@ export function registerReadRoutes(router, ctx) {
         headline: e.headline ?? null,
         caption: e.caption ?? null,
         link: e.link ?? null,
+        printId: sanitisePrintId(e.printId),
       };
     });
 

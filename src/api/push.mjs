@@ -95,6 +95,8 @@ function validatePushBody(body, config) {
       throw new HttpError('INVALID_SECONDS', 'seconds must be an integer between 1 and 3600', 422);
     }
     validatePageUrl(page.url, config);
+    // A single-page push may give printId at body level, like designId. Several pages each name their own.
+    if (body.pages.length === 1 && page.printId === undefined && body.printId !== undefined) page.printId = body.printId;
     // Validate and normalise view metadata at request time, not after the media download.
     Object.assign(page, validateItemText(page));
     for (const field of ['startDatetime', 'endDatetime']) {

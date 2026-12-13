@@ -58,21 +58,9 @@ test('private downloads refused in production', () => {
 });
 
 
-test('SISSI_SIPSI_URL: off when unset, kept when an http(s) URL, a start-up error otherwise (value not echoed)', () => {
-  assert.equal(loadConfig({}).sipsiUrl, null);
-  assert.equal(loadConfig({ SISSI_SIPSI_URL: '' }).sipsiUrl, null);
-  assert.equal(loadConfig({ SISSI_SIPSI_URL: ' https://parish.example/sipsi/p/tok123 ' }).sipsiUrl, 'https://parish.example/sipsi/p/tok123');
-  assert.equal(loadConfig({ SISSI_SIPSI_URL: 'http://192.0.2.10:8080/p/x' }).sipsiUrl, 'http://192.0.2.10:8080/p/x');
-  for (const bad of ['ftp://parish.example/p/x', 'parish.example/p/x', 'javascript:alert(1)', 'https://'] ) {
-    assert.throws(
-      () => loadConfig({ SISSI_SIPSI_URL: bad }),
-      (e) => {
-        assert.ok(e instanceof ConfigError);
-        assert.ok(e.problems.some((p) => p.includes('SISSI_SIPSI_URL')), 'names the variable');
-        assert.ok(!e.message.includes(bad), 'does not echo the value');
-        return true;
-      },
-      bad,
-    );
+test('SISSI_SIPSI_URL is no longer read: no sipsiUrl in the config, and no start-up error for any value', () => {
+  assert.equal('sipsiUrl' in loadConfig({ SISSI_SIPSI_URL: 'https://parish.example/sipsi/p/tok123' }), false);
+  for (const v of ['', 'not a url', 'javascript:alert(1)']) {
+    assert.doesNotThrow(() => loadConfig({ SISSI_SIPSI_URL: v }), v);
   }
 });

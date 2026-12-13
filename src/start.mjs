@@ -14,6 +14,8 @@ import { createPowerManager } from './power/manager.mjs';
 import { createDiscovery } from './discovery/index.mjs';
 import { assertImageBackendReady } from './media/image-backend.mjs';
 
+// SISSI_SIPSI_URL was removed (docs/print.md): it is ignored, and this one line says so. The value is never printed.
+if (process.env.SISSI_SIPSI_URL) console.log('SISSI_SIPSI_URL is no longer used');
 const config = loadConfig(process.env);
 // Fails loudly when WORK_BACKEND cannot work (fleet without FFFLEET_URL, local without sharp).
 try {

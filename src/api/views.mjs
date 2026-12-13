@@ -176,8 +176,8 @@ export function registerViewRoutes(router, ctx) {
       embed: view.embed,
       background: view.background ?? 'transparent',
       headingLevel: view.headingLevel ?? 3,
-      // The SiPSi print page, only for a view with print on and SISSI_SIPSI_URL set (docs/print.md).
-      printUrl: view.print === true && config?.sipsiUrl ? config.sipsiUrl : null,
+      // Tap-to-print (docs/print.md): a flag only. The browser shows a dialog that points to the sticker's QR code.
+      print: view.print === true,
       entries,
     };
     const cors = corsHeaders(req.headers.origin, view.embed?.allowedOrigins ?? []);

@@ -1,6 +1,7 @@
-// Tap-to-print on views (docs/print.md): printId validation and storage, the print flag, the public outputs,
-// and the "Tulosta" link in the runtime (href, labels, target size, focus pause). The browser part is skipped
-// when no Chromium is available; set SISSI_CHROMIUM to its path to run it.
+// Tap-to-print on views (docs/print.md): printId validation and storage, the print flag, the public outputs
+// (a boolean flag, never a URL), and the "Tulosta" button with its dialog in the runtime (labels, focus, Esc,
+// carousel pause, no link to SiPSi). The browser part is skipped when no Chromium is available; set
+// SISSI_CHROMIUM to its path to run it.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
@@ -128,7 +129,7 @@ test('state: a text edit sets and clears printId; a bad printId is refused and l
 
 // ---------------------------------------------------------------- public outputs
 
-test('playlist.json: printUrl only for a view with print on and SISSI_SIPSI_URL set; entries carry printId', async () => {
+test('playlist.json: print is a boolean flag; no URL, even when SISSI_SIPSI_URL is still set', async () => {
   const s = await setup({ SISSI_SIPSI_URL: SIPSI });
   try {
     await s.state.createScreen({ id: 'kirkko', name: 'Kirkko', kind: 'view', embed: {} });
@@ -136,29 +137,31 @@ test('playlist.json: printUrl only for a view with print on and SISSI_SIPSI_URL 
     await s.state.updateScreen('kirkko', { print: true });
     const item = { kind: 'image', mediaId: 'aaa', ext: 'png', seconds: 5, headline: 'Esite', printId: 'esite-9' };
     await s.state.applyPush('kirkko', { pushId: 'p1', title: 'T', mode: 'replace', enabled: true, items: [item] });
-    await s.state.applyPush('muu', { pushId: 'p2', title: 'T', mode: 'replace', enabled: true, items: [{ ...item, printId: 'esite-9' }] });
+    await s.state.applyPush('muu', { pushId: 'p2', title: 'T', mode: 'replace', enabled: true, items: [item] });
 
     const on = await http(s.base, '/v/kirkko/playlist.json');
     assert.equal(on.status, 200);
-    assert.equal(on.json.printUrl, SIPSI);
+    assert.equal(on.json.print, true);
+    assert.equal(on.json.printUrl, undefined, 'no printUrl field');
     assert.equal(on.json.entries[0].printId, 'esite-9');
+    assert.ok(!on.text.includes('sipsi') && !on.text.includes('parish.example'), 'no SiPSi address in the payload');
 
     const off = await http(s.base, '/v/muu/playlist.json');
-    assert.equal(off.json.printUrl, null, 'print is off for this view');
+    assert.equal(off.json.print, false, 'print is off for this view');
     assert.equal(off.json.entries[0].printId, 'esite-9', 'the id itself is only a leaflet reference');
   } finally {
     await s.close();
   }
 });
 
-test('playlist.json: no printUrl when SISSI_SIPSI_URL is unset, even with print on', async () => {
+test('playlist.json: print is false by default and never carries a URL', async () => {
   const s = await setup({});
   try {
-    await s.state.createScreen({ id: 'kirkko', name: 'Kirkko', kind: 'view', embed: {}, print: true });
+    await s.state.createScreen({ id: 'kirkko', name: 'Kirkko', kind: 'view', embed: {} });
     const r = await http(s.base, '/v/kirkko/playlist.json');
     assert.equal(r.status, 200);
-    assert.equal(r.json.printUrl, null);
-    assert.ok(!r.text.includes('sipsi'), 'no SiPSi address in the payload');
+    assert.equal(r.json.print, false);
+    assert.equal(r.json.printUrl, undefined);
   } finally {
     await s.close();
   }
@@ -186,13 +189,19 @@ test('GET /api/v1/screens/:id lists printId next to link, for the editor', async
 
 const skip = !fs.existsSync(CHROME) && !process.env.SISSI_CHROMIUM;
 
+/** Runs `body` in a page with the runtime loaded; `body` gets the page's evaluate-able arg. */
 async function withPage(lang, markup, body, arg) {
+  return withBrowser(lang, markup, (page) => page.evaluate(body, arg));
+}
+
+/** Opens a page with the runtime and hands the Playwright page to `run`. */
+async function withBrowser(lang, markup, run) {
   const { chromium } = await import('playwright-core');
   const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'], headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 900, height: 700 }, deviceScaleFactor: 1 });
     await page.setContent(`<!doctype html><html lang="${lang}"><body>${markup}<script>${RUNTIME}</script></body></html>`);
-    return await page.evaluate(body, arg);
+    return await run(page);
   } finally {
     await browser.close();
   }
@@ -203,78 +212,166 @@ const ENTRIES = [
   { entryId: 'b', kind: 'image', url: GIF, seconds: 30, alt: 'Urut', headline: 'Virsi', printId: null },
 ];
 
-test('the Tulosta link shows only when the view has printUrl and the slide has printId', { skip }, async () => {
-  const out = await withPage('fi', '<div id="host"></div>', ({ entries, printUrl }) => {
-    window.SissiViews.render(document.getElementById('host'), { entries, version: 1, printUrl }, { type: 'carousel', options: { dots: false } }, {});
-    return [...document.querySelectorAll('a.sv-print')].map((a) => a.getAttribute('href') !== null);
-  }, { entries: ENTRIES, printUrl: SIPSI });
-  assert.deepEqual(out, [true], 'one link: the slide with a printId');
+/** Renders `args.entries` into #host. `args.extra` is merged into the playlist (print flag, or a legacy printUrl). */
+function renderIn(args) {
+  window.SissiViews.render(document.getElementById('host'), Object.assign({ entries: args.entries, version: 1 }, args.extra), args.cfg, {});
+}
 
-  const noUrl = await withPage('fi', '<div id="host"></div>', (entries) => {
-    window.SissiViews.render(document.getElementById('host'), { entries, version: 1, printUrl: null }, { type: 'carousel' }, {});
-    return document.querySelectorAll('a.sv-print').length;
-  }, ENTRIES);
-  assert.equal(noUrl, 0, 'no printUrl, no button');
+test('the Tulosta button shows only with print on and a printId; no anchor or SiPSi address anywhere', { skip }, async () => {
+  const count = (extra, cfg = { type: 'carousel', options: { dots: false, autoplay: false } }) => withPage('fi', '<div id="host"></div>', (args) => {
+    window.SissiViews.render(document.getElementById('host'), Object.assign({ entries: args.entries, version: 1 }, args.extra), args.cfg, {});
+    return {
+      buttons: document.querySelectorAll('button.sv-print').length,
+      anchors: document.querySelectorAll('a').length,
+      sipsi: document.body.innerHTML.includes('sipsi') || document.body.innerHTML.includes('parish.example'),
+    };
+  }, { entries: ENTRIES, extra, cfg });
+
+  assert.deepEqual(await count({ print: true }), { buttons: 1, anchors: 0, sipsi: false }, 'one button: the slide with a printId');
+  assert.deepEqual(await count({ print: false }), { buttons: 0, anchors: 0, sipsi: false }, 'print off, no button');
+  assert.deepEqual(await count({}), { buttons: 0, anchors: 0, sipsi: false }, 'print absent, no button');
+  // A legacy printUrl in the playlist is ignored: no link, no button without the flag.
+  assert.deepEqual(await count({ printUrl: SIPSI }), { buttons: 0, anchors: 0, sipsi: false }, 'a printUrl is never used');
+  assert.deepEqual(await count({ print: true, printUrl: SIPSI }, { type: 'gallery' }), { buttons: 1, anchors: 0, sipsi: false }, 'gallery too');
 });
 
-test('the Tulosta href has the leaflet id, kiosk flag and an encoded return address; ? or & by the URL', { skip }, async () => {
-  const run = (printUrl) => withPage('fi', '<div id="host"></div>', ({ entries, printUrl }) => {
-    window.SissiViews.render(document.getElementById('host'), { entries, version: 1, printUrl }, { type: 'carousel', options: { dots: false, autoplay: false } }, {});
-    const a = document.querySelector('a.sv-print');
-    return { href: a.getAttribute('href'), target: a.getAttribute('target'), rel: a.getAttribute('rel'), here: location.href };
-  }, { entries: [{ ...ENTRIES[0], printId: 'esite 1&x' }], printUrl });
-
-  const plain = await run(SIPSI);
-  assert.equal(plain.href, `${SIPSI}?leaflet=${encodeURIComponent('esite 1&x')}&kiosk=1&return=${encodeURIComponent(plain.here)}`);
-  assert.equal(plain.target, null, 'same tab');
-  assert.equal(plain.rel, 'noopener');
-
-  const withQuery = await run('https://parish.example/sipsi/p/tok?lang=fi');
-  assert.ok(withQuery.href.startsWith('https://parish.example/sipsi/p/tok?lang=fi&leaflet=esite'), withQuery.href);
+test('the dialog opens with focus inside and names the slide headline; the steps are shown', { skip }, async () => {
+  const out = await withBrowser('fi', '<div id="host"></div>', async (page) => {
+    await page.evaluate(renderIn, { entries: ENTRIES, extra: { print: true }, cfg: { type: 'carousel', options: { dots: false, autoplay: false } } });
+    await page.click('.sv-slide.is-on button.sv-print');
+    return page.evaluate(() => {
+      const d = document.querySelector('dialog.sv-print-dialog');
+      return {
+        open: d.open,
+        focusInside: d.contains(document.activeElement),
+        focusedTag: document.activeElement.tagName,
+        text: d.textContent,
+        labelledBy: d.getAttribute('aria-labelledby'),
+        title: document.getElementById(d.getAttribute('aria-labelledby')).textContent,
+      };
+    });
+  });
+  assert.equal(out.open, true);
+  assert.equal(out.focusInside, true, 'focus moved into the dialog');
+  assert.equal(out.focusedTag, 'BUTTON', 'focus lands on the close button');
+  assert.equal(out.title, 'Tulosta esite');
+  assert.ok(out.text.includes('Esite: Tervetuloa'), out.text);
+  assert.ok(out.text.includes('1. Skannaa puhelimellasi tulostustarran QR-koodi'), out.text);
+  assert.ok(out.text.includes('Valitse esite Tervetuloa ja paina Tulosta.'), out.text);
+  assert.ok(out.text.includes('Sulje'), out.text);
 });
 
-test('labels: Tulosta (fi), Skriv ut (sv), Print (en), Finnish for an unknown language; aria-label has the headline', { skip }, async () => {
-  const labelFor = (lang) => withPage(lang, '<div id="host"></div>', (entries) => {
-    window.SissiViews.render(document.getElementById('host'), { entries, version: 1, printUrl: 'https://h.example/p' }, { type: 'carousel', options: { dots: false, autoplay: false } }, {});
-    const a = document.querySelector('a.sv-print');
-    return { text: a.textContent, label: a.getAttribute('aria-label') };
-  }, ENTRIES);
-  assert.deepEqual(await labelFor('fi'), { text: 'Tulosta', label: 'Tulosta: Tervetuloa' });
-  assert.deepEqual(await labelFor('sv'), { text: 'Skriv ut', label: 'Skriv ut: Tervetuloa' });
-  assert.deepEqual(await labelFor('en'), { text: 'Print', label: 'Print: Tervetuloa' });
-  assert.equal((await labelFor('de')).text, 'Tulosta');
+test('the dialog has no link, no printer choice and no network call', { skip }, async () => {
+  const out = await withBrowser('fi', '<div id="host"></div>', async (page) => {
+    const requests = [];
+    page.on('request', (r) => { if (!r.url().startsWith('data:') && !r.url().startsWith('about:')) requests.push(r.url()); });
+    await page.evaluate(renderIn, { entries: ENTRIES, extra: { print: true }, cfg: { type: 'carousel', options: { dots: false, autoplay: false } } });
+    const before = requests.length;
+    await page.click('.sv-slide.is-on button.sv-print');
+    const dlg = await page.evaluate(() => ({ links: document.querySelector('dialog').querySelectorAll('a, select, input').length }));
+    return { ...dlg, newRequests: requests.length - before };
+  });
+  assert.deepEqual(out, { links: 0, newRequests: 0 });
 });
 
-test('the Tulosta link is a 44 px target with a visible focus ring', { skip }, async () => {
-  const out = await withPage('en', '<div id="host"></div>', (entries) => {
-    window.SissiViews.render(document.getElementById('host'), { entries, version: 1, printUrl: 'https://h.example/p' }, { type: 'carousel', options: { dots: false, autoplay: false } }, {});
-    const a = document.querySelector('.sv-slide.is-on a.sv-print');
-    const r = a.getBoundingClientRect();
-    a.focus();
-    return { w: r.width, h: r.height, focusOutline: getComputedStyle(a).outlineStyle, focused: document.activeElement === a };
-  }, ENTRIES);
+test('Esc closes the dialog and returns focus to the Tulosta button', { skip }, async () => {
+  const out = await withBrowser('fi', '<div id="host"></div>', async (page) => {
+    await page.evaluate(renderIn, { entries: ENTRIES, extra: { print: true }, cfg: { type: 'carousel', options: { dots: false, autoplay: false } } });
+    await page.click('.sv-slide.is-on button.sv-print');
+    await page.keyboard.press('Escape');
+    return page.evaluate(() => ({
+      open: document.querySelector('dialog').open,
+      focusedIsTrigger: document.activeElement.classList.contains('sv-print'),
+      focusedLabel: document.activeElement.getAttribute('aria-label'),
+    }));
+  });
+  assert.equal(out.open, false, 'closed by Esc');
+  assert.equal(out.focusedIsTrigger, true, 'focus is back on the button');
+  assert.equal(out.focusedLabel, 'Tulosta: Tervetuloa');
+});
+
+test('the Sulje button closes the dialog and returns focus to the trigger', { skip }, async () => {
+  const out = await withBrowser('fi', '<div id="host"></div>', async (page) => {
+    await page.evaluate(renderIn, { entries: ENTRIES, extra: { print: true }, cfg: { type: 'carousel', options: { dots: false, autoplay: false } } });
+    await page.click('.sv-slide.is-on button.sv-print');
+    await page.click('dialog .sv-print-close');
+    return page.evaluate(() => ({ open: document.querySelector('dialog').open, focusedIsTrigger: document.activeElement.classList.contains('sv-print') }));
+  });
+  assert.deepEqual(out, { open: false, focusedIsTrigger: true });
+});
+
+test('the carousel holds still while the dialog is open and moves again after it closes', { skip }, async () => {
+  // Four one-second slides with a printId each. Sample the visible slide every 100 ms: while the dialog is open
+  // only one slide may show; after it closes the carousel must show more than one.
+  const quick = [0, 1, 2, 3].map((n) => ({ entryId: 'q' + n, kind: 'image', url: GIF, seconds: 1, headline: 'Dia ' + n, printId: 'esite-' + n }));
+  const out = await withBrowser('en', '<div id="host"></div>', async (page) => {
+    const sample = (ms) => page.evaluate((ms) => new Promise((resolve) => {
+      const seen = new Set();
+      const t0 = Date.now();
+      const id = setInterval(() => {
+        seen.add(document.querySelector('.sv-slide.is-on').getAttribute('aria-label'));
+        if (Date.now() - t0 >= ms) { clearInterval(id); resolve([...seen]); }
+      }, 100);
+    }), ms);
+    await page.evaluate(renderIn, { entries: quick, extra: { print: true }, cfg: { type: 'carousel', options: { dots: false, autoplay: true } } });
+    await page.click('.sv-slide.is-on button.sv-print');
+    const whileOpen = await sample(2500);
+    const stillOpen = await page.evaluate(() => document.querySelector('dialog').open);
+    await page.keyboard.press('Escape');
+    // Focus returns to the button, which holds the carousel (focus pause); the blur below lets the timer run again.
+    await page.evaluate(() => document.activeElement.blur());
+    // The click left the pointer over the stage (hover pause); move it below the 16:9 stage.
+    await page.mouse.move(890, 690);
+    const afterClose = await sample(3000);
+    return { whileOpen, stillOpen, afterClose };
+  });
+  assert.equal(out.stillOpen, true);
+  assert.equal(out.whileOpen.length, 1, `the carousel showed ${out.whileOpen.join(', ')} while the dialog was open`);
+  assert.ok(out.afterClose.length > 1, 'it advances again once the dialog has closed');
+});
+
+test('labels: Tulosta / Skriv ut / Print, the dialog title and buttons follow the page language; Finnish for unknown', { skip }, async () => {
+  const labels = (lang) => withBrowser(lang, '<div id="host"></div>', async (page) => {
+    await page.evaluate(renderIn, { entries: ENTRIES, extra: { print: true }, cfg: { type: 'carousel', options: { dots: false, autoplay: false } } });
+    const btn = await page.evaluate(() => {
+      const a = document.querySelector('button.sv-print');
+      return { text: a.textContent, label: a.getAttribute('aria-label') };
+    });
+    await page.click('button.sv-print');
+    const dlg = await page.evaluate(() => ({
+      title: document.querySelector('dialog .sv-print-title').textContent,
+      close: document.querySelector('dialog .sv-print-close').textContent,
+    }));
+    return { ...btn, ...dlg };
+  });
+  assert.deepEqual(await labels('fi'), { text: 'Tulosta', label: 'Tulosta: Tervetuloa', title: 'Tulosta esite', close: 'Sulje' });
+  assert.deepEqual(await labels('sv'), { text: 'Skriv ut', label: 'Skriv ut: Tervetuloa', title: 'Skriv ut broschyr', close: 'Stäng' });
+  assert.deepEqual(await labels('en'), { text: 'Print', label: 'Print: Tervetuloa', title: 'Print a leaflet', close: 'Close' });
+  assert.equal((await labels('de')).text, 'Tulosta');
+});
+
+test('the dialog without a headline still gives both steps', { skip }, async () => {
+  const noHead = [{ entryId: 'n', kind: 'image', url: GIF, seconds: 30, printId: 'esite-5' }];
+  const text = await withBrowser('en', '<div id="host"></div>', async (page) => {
+    await page.evaluate(renderIn, { entries: noHead, extra: { print: true }, cfg: { type: 'single', options: { dots: false } } });
+    await page.click('button.sv-print');
+    return page.evaluate(() => document.querySelector('dialog').textContent);
+  });
+  assert.ok(text.includes('1. Scan the QR code'), text);
+  assert.ok(text.includes('Choose the leaflet and press Print.'), text);
+  assert.ok(!text.includes('Leaflet: '), 'no name line without a headline');
+});
+
+test('the Tulosta button is a 44 px button with a visible focus ring', { skip }, async () => {
+  const out = await withPage('en', '<div id="host"></div>', (args) => {
+    window.SissiViews.render(document.getElementById('host'), { entries: args.entries, version: 1, print: true }, { type: 'carousel', options: { dots: false, autoplay: false } }, {});
+    const b = document.querySelector('.sv-slide.is-on button.sv-print');
+    const r = b.getBoundingClientRect();
+    b.focus();
+    return { w: r.width, h: r.height, type: b.getAttribute('type'), focusOutline: getComputedStyle(b).outlineStyle, focused: document.activeElement === b };
+  }, { entries: ENTRIES });
   assert.ok(out.w >= 44 && out.h >= 44, `target ${out.w}x${out.h} is below 44px`);
+  assert.equal(out.type, 'button');
   assert.equal(out.focused, true);
   assert.notEqual(out.focusOutline, 'none', 'focus ring is visible');
-});
-
-test('auto-advance does not move on while the Tulosta link has focus', { skip }, async () => {
-  // Four one-second slides, each with a link. Unpaused, two to three advances happen in 2.5 s, which is never a
-  // multiple of four, so a moving carousel always ends on a different slide than where it started.
-  const quick = [0, 1, 2, 3].map((n) => ({ entryId: 'q' + n, kind: 'image', url: GIF, seconds: 1, headline: 'Dia ' + n, printId: 'esite-' + n }));
-  const out = await withPage('en', '<div id="host"></div>', (entries) => {
-    window.SissiViews.render(document.getElementById('host'), { entries, version: 1, printUrl: 'https://h.example/p' }, { type: 'carousel', options: { dots: false, autoplay: true } }, {});
-    const shown = () => document.querySelector('.sv-slide.is-on').getAttribute('aria-label');
-    const start = shown();
-    document.querySelector('.sv-slide.is-on a.sv-print').focus();
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        const whileFocused = shown();
-        document.activeElement.blur();
-        setTimeout(() => resolve({ start, whileFocused, afterBlur: shown() }), 2500);
-      }, 2500);
-    });
-  }, quick);
-  assert.equal(out.whileFocused, out.start, 'the carousel stays on the slide with focus');
-  assert.notEqual(out.afterBlur, out.start, 'it advances again once focus leaves');
 });

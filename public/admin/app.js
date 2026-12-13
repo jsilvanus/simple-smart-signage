@@ -1602,7 +1602,7 @@ function renderEntries(screen) {
       }
       const linkInput = mkText('url', 2048, entry.link);
       linkInput.placeholder = 'https://...';
-      // SiPSi leaflet id: a "Tulosta" button on this slide sends the visitor to the print page for it (docs/print.md).
+      // SiPSi leaflet id: a "Tulosta" button on this slide opens the scan-the-sticker dialog for it (docs/print.md).
       const printInput = mkText('text', 64, entry.printId);
       printInput.placeholder = 'esite-123';
       printInput.pattern = '[A-Za-z0-9_\\-]{1,64}';

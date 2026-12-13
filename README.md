@@ -57,6 +57,7 @@ For full deployment, admin, media, Yodeck verification, and monitoring instructi
 
 - [API contract (OpenAPI 3.0)](openapi/sissi-v1.yaml)
 - [Operator guide](docs/operations.md)
+- [Tap-to-print for parish leaflets (SiPSi)](docs/print.md)
 - [Step 1 plan](docs/plans/step-1-web-signage.md)
 - [Plan index](docs/plan.md)
 - [Architecture planes and concepts](docs/architecture/planes-and-concepts.md)

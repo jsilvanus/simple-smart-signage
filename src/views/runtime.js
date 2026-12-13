@@ -7,9 +7,9 @@
   /* Interface text for the view controls. The language follows the page (or the host element) the view sits in:
    * the nearest lang attribute, else the document's, else Finnish. Unknown languages fall back to Finnish. */
   var LABELS = {
-    fi: { carousel: 'Kuvakaruselli', slide: 'Dia', of: ' / ', prev: 'Edellinen', next: 'Seuraava', pause: 'Pysäytä vaihtuminen', play: 'Jatka vaihtumista', show: 'Näytä dia', link: 'Avaa linkki', newTab: '(avautuu uuteen välilehteen)', gallery: 'Kuvagalleria', item: 'Kohde' },
-    sv: { carousel: 'Bildkarusell', slide: 'Bild', of: ' / ', prev: 'Föregående', next: 'Nästa', pause: 'Pausa bildbytet', play: 'Fortsätt bildbytet', show: 'Visa bild', link: 'Öppna länken', newTab: '(öppnas i en ny flik)', gallery: 'Bildgalleri', item: 'Objekt' },
-    en: { carousel: 'Image carousel', slide: 'Slide', of: ' / ', prev: 'Previous', next: 'Next', pause: 'Pause slide changes', play: 'Resume slide changes', show: 'Show slide', link: 'Open link', newTab: '(opens in a new tab)', gallery: 'Image gallery', item: 'Item' }
+    fi: { carousel: 'Kuvakaruselli', slide: 'Dia', of: ' / ', prev: 'Edellinen', next: 'Seuraava', pause: 'Pysäytä vaihtuminen', play: 'Jatka vaihtumista', show: 'Näytä dia', link: 'Avaa linkki', newTab: '(avautuu uuteen välilehteen)', gallery: 'Kuvagalleria', item: 'Kohde', print: 'Tulosta' },
+    sv: { carousel: 'Bildkarusell', slide: 'Bild', of: ' / ', prev: 'Föregående', next: 'Nästa', pause: 'Pausa bildbytet', play: 'Fortsätt bildbytet', show: 'Visa bild', link: 'Öppna länken', newTab: '(öppnas i en ny flik)', gallery: 'Bildgalleri', item: 'Objekt', print: 'Skriv ut' },
+    en: { carousel: 'Image carousel', slide: 'Slide', of: ' / ', prev: 'Previous', next: 'Next', pause: 'Pause slide changes', play: 'Resume slide changes', show: 'Show slide', link: 'Open link', newTab: '(opens in a new tab)', gallery: 'Image gallery', item: 'Item', print: 'Print' }
   };
   function langFor(host) {
     var n = host && host.closest ? host.closest('[lang]') : null;
@@ -56,6 +56,11 @@
     '.sissi-view .sv-grid figure { height: auto; }',
     '.sissi-view .sv-grid .sv-media { aspect-ratio: var(--sv-aspect, 16 / 9); }',
     '.sissi-view .sv-empty { padding: 2em; text-align: center; color: #666; }',
+    /* Tap-to-print (docs/print.md): a link to the SiPSi phone page, 44 px target, drawn over the top right of a carousel slide. */
+    '.sissi-view a.sv-print { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 44px; min-height: 44px; margin: .4em; padding: .45em .95em; border-radius: 999px; background: #1f1f1f; color: #fff; font: 700 1rem/1.2 system-ui, sans-serif; text-decoration: none; box-shadow: 0 2px 8px rgba(0,0,0,.3); }',
+    '.sissi-view .sv-stage a.sv-print { position: absolute; top: .4rem; right: .4rem; z-index: 2; margin: 0; }',
+    '.sissi-view a.sv-print:hover { background: #000; }',
+    '@media (prefers-reduced-motion: reduce) { .sissi-view a.sv-print { transition: none; } }',
     '.sissi-view button:focus-visible, .sissi-view a:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }'
   ].join('\n');
 
@@ -125,6 +130,8 @@
 
   // Heading level of the headlines in the current playlist (set by render).
   var headingLevel = 3;
+  // SiPSi print page of the current view; null unless the view has print on and the server has SISSI_SIPSI_URL (set by render).
+  var printUrl = null;
 
   function figure(entry, L) {
     var block = null;
@@ -153,6 +160,19 @@
       return a;
     }
     return fig;
+  }
+
+  /** The SiPSi print URL for one slide: printUrl plus the leaflet id, a return link to this page, and kiosk=1. */
+  function printHref(printUrl, printId) {
+    var sep = printUrl.indexOf('?') === -1 ? '?' : '&';
+    return printUrl + sep + 'leaflet=' + encodeURIComponent(printId) + '&kiosk=1&return=' + encodeURIComponent(location.href);
+  }
+
+  /** "Tulosta" link for an entry with a printId, when the view has a printUrl. Same tab; built with DOM calls only. */
+  function printLink(entry, L) {
+    if (!printUrl || !entry || !entry.printId) return null;
+    var label = entry.headline ? L.print + ': ' + entry.headline : L.print;
+    return el('a', { class: 'sv-print', href: printHref(printUrl, entry.printId), rel: 'noopener', 'aria-label': label }, [document.createTextNode(L.print)]);
   }
 
   function reduced() {
@@ -188,7 +208,7 @@
     var L = labelsFor(root);
     var stage = el('div', { class: 'sv-stage', role: 'region', 'aria-roledescription': 'carousel', 'aria-label': L.carousel, 'aria-live': 'off' });
     var slides = entries.map(function (entry, i) {
-      var s = el('div', { class: 'sv-slide', role: 'group', 'aria-roledescription': 'slide', 'aria-label': (i + 1) + L.of + entries.length }, [figure(entry, L)]);
+      var s = el('div', { class: 'sv-slide', role: 'group', 'aria-roledescription': 'slide', 'aria-label': (i + 1) + L.of + entries.length }, [figure(entry, L), printLink(entry, L)]);
       if (entry.background) {
         var itemBg = cssColor(entry.background);
         if (itemBg) s.style.background = itemBg;
@@ -438,7 +458,7 @@
         var itemBg = cssColor(entry.background);
         if (itemBg) fig.style.background = itemBg;
       }
-      grid.appendChild(el('div', { role: 'listitem' }, [fig]));
+      grid.appendChild(el('div', { role: 'listitem' }, [fig, printLink(entry, L)]));
     });
     root.appendChild(grid);
   }
@@ -461,6 +481,7 @@
     // The view's own headline level (2-6), set by the editor; 3 when the playlist does not say.
     var hl = Number(playlist.headingLevel);
     headingLevel = hl >= 2 && hl <= 6 ? hl : 3;
+    printUrl = typeof playlist.printUrl === 'string' && playlist.printUrl ? playlist.printUrl : null;
     var cfg = embed || {};
     var options = Object.assign({}, cfg.options || {}, { clockOffsetMs: (ext && ext.clockOffsetMs) || 0 });
     var host = root.host || root;

@@ -175,6 +175,13 @@ export function validateHeadingLevel(value) {
   return value;
 }
 
+/** Whether a view or aggregate offers tap-to-print (docs/print.md). Default false; only views and aggregates have it. */
+export function validatePrintFlag(value) {
+  if (value === undefined || value === null) return false;
+  if (typeof value !== 'boolean') throw new StateError('INVALID_SCREEN', 'print must be true or false');
+  return value;
+}
+
 function validateScreenBackground(color, kind) {
   if (color === undefined || color === null || color === '') {
     return kind === 'screen' ? '#000000' : 'transparent';
@@ -193,6 +200,7 @@ function toScreenView(doc) {
     embed: doc.embed ?? null,
     members: doc.members ?? null,
     headingLevel: doc.kind && doc.kind !== 'screen' ? (doc.headingLevel ?? 3) : null,
+    print: doc.kind && doc.kind !== 'screen' ? doc.print === true : null,
     name: doc.name,
     orientation: doc.orientation,
     background: doc.background ?? ((doc.kind ?? 'screen') === 'screen' ? '#000000' : 'transparent'),
@@ -350,6 +358,10 @@ function validateScreenCreate(input) {
   const members = kind === 'aggregate' ? validateMembers(input.members ?? [], input.id) : null;
   const background = validateScreenBackground(input.background, kind);
   const headingLevel = kind === 'screen' ? null : validateHeadingLevel(input.headingLevel);
+  if (kind === 'screen' && input.print !== undefined) {
+    throw new StateError('INVALID_SCREEN', 'print is only for views and aggregates');
+  }
+  const print = kind === 'screen' ? null : validatePrintFlag(input.print);
 
   const doc = {
     id: input.id,
@@ -369,6 +381,7 @@ function validateScreenCreate(input) {
     doc.kind = kind;
     doc.embed = embed;
     doc.members = members;
+    doc.print = print;
   }
   return doc;
 }
@@ -425,6 +438,10 @@ function applyScreenPatch(doc, patch) {
   if (patch.headingLevel !== undefined) {
     if (isScreenDoc(doc)) throw new StateError('INVALID_SCREEN', 'headingLevel is only for views');
     doc.headingLevel = validateHeadingLevel(patch.headingLevel);
+  }
+  if (patch.print !== undefined) {
+    if (isScreenDoc(doc)) throw new StateError('INVALID_SCREEN', 'print is only for views and aggregates');
+    doc.print = validatePrintFlag(patch.print);
   }
 }
 
@@ -842,6 +859,7 @@ export function createState(storage, { now = () => new Date(), idGen } = {}) {
         headline: textPatch.headline !== undefined ? textPatch.headline : entry.headline,
         caption: textPatch.caption !== undefined ? textPatch.caption : entry.caption,
         link: textPatch.link !== undefined ? textPatch.link : entry.link,
+        printId: textPatch.printId !== undefined ? textPatch.printId : entry.printId,
       };
       Object.assign(entry, validateItemText(next));
       if (textPatch.description !== undefined) {
@@ -1029,6 +1047,7 @@ export function createState(storage, { now = () => new Date(), idGen } = {}) {
       kind: doc.kind,
       embed: doc.embed,
       members: doc.members ?? null,
+      print: doc.print === true,
       version: effectiveVersion(doc.version, snap.crossed),
       nextChangeAt: snap.nextChangeAt,
       entries: snap.entries.map(withEnabled),

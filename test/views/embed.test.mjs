@@ -22,7 +22,7 @@ test('item text: plain text limits and https-only link', () => {
   const t = validateItemText({ alt: ' Kuva ', headline: 'Aikuistyö', caption: 'Torstaina', link: 'https://seurakunta.example/a?b=1' });
   assert.equal(t.alt, 'Kuva');
   assert.equal(t.link, 'https://seurakunta.example/a?b=1');
-  assert.deepEqual(validateItemText({}), { alt: null, headline: null, caption: null, link: null });
+  assert.deepEqual(validateItemText({}), { alt: null, headline: null, caption: null, printId: null, link: null });
   assert.throws(() => validateItemText({ link: 'http://x.example' }), (e) => e.status === 422);
   assert.throws(() => validateItemText({ headline: 'x'.repeat(121) }), (e) => e.status === 422);
 });

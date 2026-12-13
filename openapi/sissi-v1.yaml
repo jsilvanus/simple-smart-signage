@@ -444,6 +444,7 @@ components:
         - INVALID_SECONDS
         - INVALID_SCHEDULE
         - INVALID_SCREEN
+        - INVALID_PRINT_ID
         - PAGE_URL_NOT_ALLOWED
         - TOO_MANY_PAGES
         - BUSY
@@ -571,6 +572,7 @@ components:
         headline: { type: string, nullable: true, maxLength: 120, description: Title rendered on the image }
         caption: { type: string, nullable: true, maxLength: 500, description: Smaller text below the image }
         link: { type: string, nullable: true, description: Optional https link; the item is clickable }
+        printId: { type: string, nullable: true, pattern: '^[A-Za-z0-9_-]{1,64}$', description: Optional SiPSi leaflet id (docs/print.md) }
         enabled:
           type: boolean
           description: Only enabled entries are in playlist.json. New pushes add entries disabled unless the push says enabled true. Entries stored before this field existed count as enabled.
@@ -619,6 +621,7 @@ components:
               headline: { type: string, nullable: true, maxLength: 120, description: Heading rendered on the image }
               caption: { type: string, nullable: true, maxLength: 500, description: Description rendered below the image }
               link: { type: string, nullable: true, format: uri, description: Optional HTTPS link for the entry }
+              printId: { type: string, nullable: true, pattern: '^[A-Za-z0-9_-]{1,64}$', description: Optional SiPSi leaflet id; a view with print on shows a Tulosta button for the slide }
     PushAccepted:
       type: object
       required: [pushId, taskId, state, screenId]
@@ -713,6 +716,7 @@ components:
         headline: { type: string, nullable: true, maxLength: 120, description: Title rendered on the image }
         caption: { type: string, nullable: true, maxLength: 500, description: Smaller text below the image }
         link: { type: string, nullable: true, description: Optional https link; the item is clickable }
+        printId: { type: string, nullable: true, pattern: '^[A-Za-z0-9_-]{1,64}$', description: Optional SiPSi leaflet id (docs/print.md) }
         enabled:
           type: boolean
           description: Only enabled entries are in playlist.json. New pushes add entries disabled unless the push says enabled true. Entries stored before this field existed count as enabled.

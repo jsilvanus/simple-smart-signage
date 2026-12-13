@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { HttpError, sendJson, sendText } from '../router.mjs';
-import { joinMembers, escapeHtml, frameCsp, corsHeaders } from '../views/embed.mjs';
+import { joinMembers, escapeHtml, frameCsp, corsHeaders, sanitisePrintId } from '../views/embed.mjs';
 
 const VIEW_ID_RE = /^[a-z0-9-]{1,40}$/;
 const RUNTIME = await readFile(fileURLToPath(new URL('../views/runtime.js', import.meta.url)), 'utf8');
@@ -92,6 +92,7 @@ export function registerViewRoutes(router, ctx) {
         headline: e.headline ?? null,
         caption: e.caption ?? null,
         link: e.link ?? null,
+        printId: sanitisePrintId(e.printId),
         background: e.background ?? null,
         width: e.width ?? null,
         height: e.height ?? null,
@@ -175,6 +176,8 @@ export function registerViewRoutes(router, ctx) {
       embed: view.embed,
       background: view.background ?? 'transparent',
       headingLevel: view.headingLevel ?? 3,
+      // The SiPSi print page, only for a view with print on and SISSI_SIPSI_URL set (docs/print.md).
+      printUrl: view.print === true && config?.sipsiUrl ? config.sipsiUrl : null,
       entries,
     };
     const cors = corsHeaders(req.headers.origin, view.embed?.allowedOrigins ?? []);

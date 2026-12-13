@@ -288,19 +288,6 @@ export function loadConfig(env = process.env) {
     };
   }
 
-  // SiPSi print service (docs/print.md). Off unless set. The value is never echoed in a problem message.
-  let sipsiUrl = null;
-  const rawSipsi = str('SISSI_SIPSI_URL').trim();
-  if (rawSipsi) {
-    try {
-      const u = new URL(rawSipsi);
-      if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('protocol');
-      sipsiUrl = u.href;
-    } catch {
-      problems.push('SISSI_SIPSI_URL must be an absolute http or https URL (the SiPSi sticker URL)');
-    }
-  }
-
   let imageBackend = { mode: 'local', fleetUrl: null, fleetToken: null };
   try {
     imageBackend = imageBackendFromEnv(env);
@@ -349,7 +336,6 @@ export function loadConfig(env = process.env) {
     powerPollSeconds: int('SISSI_POWER_POLL_SECONDS', 60, { min: 1 }),
     powerDataDir: str('SISSI_POWER_DATA_DIR'),
     discovery,
-    sipsiUrl,
   };
 
   if (problems.length) throw new ConfigError(problems);

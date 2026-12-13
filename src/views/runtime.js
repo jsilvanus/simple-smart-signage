@@ -7,9 +7,9 @@
   /* Interface text for the view controls. The language follows the page (or the host element) the view sits in:
    * the nearest lang attribute, else the document's, else Finnish. Unknown languages fall back to Finnish. */
   var LABELS = {
-    fi: { carousel: 'Kuvakaruselli', slide: 'Dia', of: ' / ', prev: 'Edellinen', next: 'Seuraava', pause: 'Pysäytä vaihtuminen', play: 'Jatka vaihtumista', show: 'Näytä dia', link: 'Avaa linkki', newTab: '(avautuu uuteen välilehteen)', gallery: 'Kuvagalleria', item: 'Kohde', print: 'Tulosta' },
-    sv: { carousel: 'Bildkarusell', slide: 'Bild', of: ' / ', prev: 'Föregående', next: 'Nästa', pause: 'Pausa bildbytet', play: 'Fortsätt bildbytet', show: 'Visa bild', link: 'Öppna länken', newTab: '(öppnas i en ny flik)', gallery: 'Bildgalleri', item: 'Objekt', print: 'Skriv ut' },
-    en: { carousel: 'Image carousel', slide: 'Slide', of: ' / ', prev: 'Previous', next: 'Next', pause: 'Pause slide changes', play: 'Resume slide changes', show: 'Show slide', link: 'Open link', newTab: '(opens in a new tab)', gallery: 'Image gallery', item: 'Item', print: 'Print' }
+    fi: { carousel: 'Kuvakaruselli', slide: 'Dia', of: ' / ', prev: 'Edellinen', next: 'Seuraava', pause: 'Pysäytä vaihtuminen', play: 'Jatka vaihtumista', show: 'Näytä dia', link: 'Avaa linkki', newTab: '(avautuu uuteen välilehteen)', gallery: 'Kuvagalleria', item: 'Kohde', print: 'Tulosta', printTitle: 'Tulosta esite', printName: 'Esite: ', printStep1: '1. Skannaa puhelimellasi tulostustarran QR-koodi (tarra on esitteiden vieressä).', printStep2: 'Valitse esite {name} ja paina Tulosta.', printStep2Bare: 'Valitse esite ja paina Tulosta.', printClose: 'Sulje' },
+    sv: { carousel: 'Bildkarusell', slide: 'Bild', of: ' / ', prev: 'Föregående', next: 'Nästa', pause: 'Pausa bildbytet', play: 'Fortsätt bildbytet', show: 'Visa bild', link: 'Öppna länken', newTab: '(öppnas i en ny flik)', gallery: 'Bildgalleri', item: 'Objekt', print: 'Skriv ut', printTitle: 'Skriv ut broschyr', printName: 'Broschyr: ', printStep1: '1. Skanna QR-koden på utskriftsetiketten med din telefon (etiketten sitter bredvid broschyrerna).', printStep2: 'Välj broschyren {name} och tryck på Skriv ut.', printStep2Bare: 'Välj broschyren och tryck på Skriv ut.', printClose: 'Stäng' },
+    en: { carousel: 'Image carousel', slide: 'Slide', of: ' / ', prev: 'Previous', next: 'Next', pause: 'Pause slide changes', play: 'Resume slide changes', show: 'Show slide', link: 'Open link', newTab: '(opens in a new tab)', gallery: 'Image gallery', item: 'Item', print: 'Print', printTitle: 'Print a leaflet', printName: 'Leaflet: ', printStep1: '1. Scan the QR code on the printing sticker with your phone (the sticker is next to the leaflets).', printStep2: 'Choose the leaflet {name} and press Print.', printStep2Bare: 'Choose the leaflet and press Print.', printClose: 'Close' }
   };
   function langFor(host) {
     var n = host && host.closest ? host.closest('[lang]') : null;
@@ -56,11 +56,17 @@
     '.sissi-view .sv-grid figure { height: auto; }',
     '.sissi-view .sv-grid .sv-media { aspect-ratio: var(--sv-aspect, 16 / 9); }',
     '.sissi-view .sv-empty { padding: 2em; text-align: center; color: #666; }',
-    /* Tap-to-print (docs/print.md): a link to the SiPSi phone page, 44 px target, drawn over the top right of a carousel slide. */
-    '.sissi-view a.sv-print { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 44px; min-height: 44px; margin: .4em; padding: .45em .95em; border-radius: 999px; background: #1f1f1f; color: #fff; font: 700 1rem/1.2 system-ui, sans-serif; text-decoration: none; box-shadow: 0 2px 8px rgba(0,0,0,.3); }',
-    '.sissi-view .sv-stage a.sv-print { position: absolute; top: .4rem; right: .4rem; z-index: 2; margin: 0; }',
-    '.sissi-view a.sv-print:hover { background: #000; }',
-    '@media (prefers-reduced-motion: reduce) { .sissi-view a.sv-print { transition: none; } }',
+    /* Tap-to-print (docs/print.md): a button that opens the "scan the sticker" dialog. 44 px target; over the top right of a carousel slide. */
+    '.sissi-view button.sv-print { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 44px; min-height: 44px; margin: .4em; padding: .45em .95em; border: 0; border-radius: 999px; background: #1f1f1f; color: #fff; font: 700 1rem/1.2 system-ui, sans-serif; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.3); }',
+    '.sissi-view .sv-stage button.sv-print { position: absolute; top: .4rem; right: .4rem; z-index: 2; margin: 0; }',
+    '.sissi-view button.sv-print:hover { background: #000; }',
+    '.sissi-view dialog.sv-print-dialog { box-sizing: border-box; width: min(90vw, 28rem); max-width: 90vw; padding: 1.25rem 1.5rem; border: 0; border-radius: .75rem; background: #fff; color: #111; font: 1rem/1.4 system-ui, sans-serif; box-shadow: 0 8px 32px rgba(0,0,0,.35); }',
+    '.sissi-view dialog.sv-print-dialog::backdrop { background: rgba(0,0,0,.55); }',
+    '.sissi-view .sv-print-title { margin: 0 0 .6em; font-size: 1.4rem; line-height: 1.2; }',
+    '.sissi-view .sv-print-content p { margin: .5em 0; }',
+    '.sissi-view .sv-print-close { min-width: 44px; min-height: 44px; margin-top: .8em; padding: .45em 1.2em; border: 0; border-radius: 999px; background: #1f1f1f; color: #fff; font: 700 1rem/1.2 system-ui, sans-serif; cursor: pointer; }',
+    '.sissi-view .sv-print-close:hover { background: #000; }',
+    '@media (prefers-reduced-motion: reduce) { .sissi-view button.sv-print { transition: none; } }',
     '.sissi-view button:focus-visible, .sissi-view a:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }'
   ].join('\n');
 
@@ -130,9 +136,6 @@
 
   // Heading level of the headlines in the current playlist (set by render).
   var headingLevel = 3;
-  // SiPSi print page of the current view; null unless the view has print on and the server has SISSI_SIPSI_URL (set by render).
-  var printUrl = null;
-
   function figure(entry, L) {
     var block = null;
     if (entry.headline || entry.caption) {
@@ -162,17 +165,59 @@
     return fig;
   }
 
-  /** The SiPSi print URL for one slide: printUrl plus the leaflet id, a return link to this page, and kiosk=1. */
-  function printHref(printUrl, printId) {
-    var sep = printUrl.indexOf('?') === -1 ? '?' : '&';
-    return printUrl + sep + 'leaflet=' + encodeURIComponent(printId) + '&kiosk=1&return=' + encodeURIComponent(location.href);
+  /** Tap-to-print dialog (docs/print.md). One per view, built with DOM calls only. It tells the visitor to scan the
+   * printing sticker's QR code with a phone: no link, no network call, no printer choice. Pausing the carousel is done
+   * through printer.onOpen / printer.onClose, which the carousel sets. */
+  var printSeq = 0;
+  function printDialog(root, L) {
+    printSeq += 1;
+    var titleId = 'sv-print-title-' + printSeq;
+    var dlg = el('dialog', { class: 'sv-print-dialog', 'aria-labelledby': titleId });
+    var title = text('h2', 'sv-print-title', L.printTitle);
+    title.id = titleId;
+    var content = el('div', { class: 'sv-print-content' });
+    var closeBtn = el('button', { type: 'button', class: 'sv-print-close' }, [document.createTextNode(L.printClose)]);
+    dlg.appendChild(title);
+    dlg.appendChild(content);
+    dlg.appendChild(closeBtn);
+    root.appendChild(dlg);
+    var trigger = null;
+    var printer = { onOpen: null, onClose: null, open: open };
+
+    /** Shows the dialog for one slide; `btn` is the Tulosta button that opened it (focus returns there). */
+    function open(entry, btn) {
+      trigger = btn;
+      var name = entry.headline ? String(entry.headline) : '';
+      while (content.firstChild) content.removeChild(content.firstChild);
+      if (name) content.appendChild(text('p', 'sv-print-name', L.printName + name));
+      content.appendChild(text('p', 'sv-print-step', L.printStep1));
+      content.appendChild(text('p', 'sv-print-step', name ? L.printStep2.split('{name}').join(name) : L.printStep2Bare));
+      if (printer.onOpen) printer.onOpen();
+      if (typeof dlg.showModal === 'function') {
+        if (!dlg.open) dlg.showModal();
+      } else {
+        dlg.setAttribute('open', '');
+      }
+      closeBtn.focus();
+    }
+    closeBtn.addEventListener('click', function () { dlg.close(); });
+    // Esc closes a modal dialog natively; the close event covers every way it closes.
+    dlg.addEventListener('close', function () {
+      var t = trigger;
+      trigger = null;
+      if (t && t.isConnected) t.focus();
+      if (printer.onClose) printer.onClose();
+    });
+    return printer;
   }
 
-  /** "Tulosta" link for an entry with a printId, when the view has a printUrl. Same tab; built with DOM calls only. */
-  function printLink(entry, L) {
-    if (!printUrl || !entry || !entry.printId) return null;
+  /** "Tulosta" button for an entry with a printId, when the view has print on. Opens the dialog; no link. */
+  function printButton(entry, L, printer) {
+    if (!printer || !entry || !entry.printId) return null;
     var label = entry.headline ? L.print + ': ' + entry.headline : L.print;
-    return el('a', { class: 'sv-print', href: printHref(printUrl, entry.printId), rel: 'noopener', 'aria-label': label }, [document.createTextNode(L.print)]);
+    var b = el('button', { type: 'button', class: 'sv-print', 'aria-label': label, 'aria-haspopup': 'dialog' }, [document.createTextNode(L.print)]);
+    b.addEventListener('click', function () { printer.open(entry, b); });
+    return b;
   }
 
   function reduced() {
@@ -204,11 +249,11 @@
     return svg;
   }
 
-  function carousel(entries, options, root) {
+  function carousel(entries, options, root, printer) {
     var L = labelsFor(root);
     var stage = el('div', { class: 'sv-stage', role: 'region', 'aria-roledescription': 'carousel', 'aria-label': L.carousel, 'aria-live': 'off' });
     var slides = entries.map(function (entry, i) {
-      var s = el('div', { class: 'sv-slide', role: 'group', 'aria-roledescription': 'slide', 'aria-label': (i + 1) + L.of + entries.length }, [figure(entry, L), printLink(entry, L)]);
+      var s = el('div', { class: 'sv-slide', role: 'group', 'aria-roledescription': 'slide', 'aria-label': (i + 1) + L.of + entries.length }, [figure(entry, L), printButton(entry, L, printer)]);
       if (entry.background) {
         var itemBg = cssColor(entry.background);
         if (itemBg) s.style.background = itemBg;
@@ -220,6 +265,8 @@
     var timer = null;
     var hoverPaused = false;
     var focusPaused = false;
+    // The tap-to-print dialog is open: the carousel holds still until it closes.
+    var dialogOpen = false;
     // The visitor's own pause (WCAG 2.2.2): autoplay that runs longer than five seconds needs a control.
     var userPaused = false;
     var nav = el('div', { class: 'sv-nav' });
@@ -233,7 +280,7 @@
     var pauseBtn = null;
 
     function stop() { if (timer) { clearTimeout(timer); timer = null; } }
-    function isPaused() { return userPaused || hoverPaused || focusPaused; }
+    function isPaused() { return userPaused || hoverPaused || focusPaused || dialogOpen; }
     function paintPause() {
       if (!pauseBtn) return;
       var label = userPaused ? L.play : L.pause;
@@ -328,6 +375,10 @@
       }
     }
     function resume() { if (onClock) sync(); else show(index, true); }
+    if (printer) {
+      printer.onOpen = function () { dialogOpen = true; stop(); };
+      printer.onClose = function () { dialogOpen = false; if (!isPaused()) resume(); };
+    }
 
     prev.addEventListener('click', function () { go(index - 1); });
     next.addEventListener('click', function () { go(index + 1); });
@@ -449,7 +500,7 @@
     }
   }
 
-  function gallery(entries, root) {
+  function gallery(entries, root, printer) {
     var L = labelsFor(root);
     var grid = el('div', { class: 'sv-grid', role: 'list', 'aria-label': L.gallery });
     entries.forEach(function (entry) {
@@ -458,7 +509,7 @@
         var itemBg = cssColor(entry.background);
         if (itemBg) fig.style.background = itemBg;
       }
-      grid.appendChild(el('div', { role: 'listitem' }, [fig, printLink(entry, L)]));
+      grid.appendChild(el('div', { role: 'listitem' }, [fig, printButton(entry, L, printer)]));
     });
     root.appendChild(grid);
   }
@@ -481,7 +532,6 @@
     // The view's own headline level (2-6), set by the editor; 3 when the playlist does not say.
     var hl = Number(playlist.headingLevel);
     headingLevel = hl >= 2 && hl <= 6 ? hl : 3;
-    printUrl = typeof playlist.printUrl === 'string' && playlist.printUrl ? playlist.printUrl : null;
     var cfg = embed || {};
     var options = Object.assign({}, cfg.options || {}, { clockOffsetMs: (ext && ext.clockOffsetMs) || 0 });
     var host = root.host || root;
@@ -517,9 +567,11 @@
     var bg = cssColor(ext && ext.background) || cssColor(playlist && playlist.background);
     if (bg) wrap.style.setProperty('--sv-bg', bg);
     root.appendChild(wrap);
-    if (cfg.type === 'gallery') gallery(entries, wrap);
-    else if (cfg.type === 'single') carousel(entries, Object.assign({}, options, { controls: false, autoplay: true }), wrap);
-    else carousel(entries, options, wrap);
+    // Tap-to-print: only when the view says print is on (playlist.print) and a slide names a leaflet.
+    var printer = playlist.print === true && entries.some(function (e) { return e.printId; }) ? printDialog(wrap, labelsFor(wrap)) : null;
+    if (cfg.type === 'gallery') gallery(entries, wrap, printer);
+    else if (cfg.type === 'single') carousel(entries, Object.assign({}, options, { controls: false, autoplay: true }), wrap, printer);
+    else carousel(entries, options, wrap, printer);
   }
 
   /** Inside an iframe, tell the host page whether there is anything to show, so it can hide the empty frame. */

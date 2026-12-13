@@ -51,7 +51,6 @@ services:
       - SISSI_SW_MAX_VIDEO_MB=${SISSI_SW_MAX_VIDEO_MB:-100}
       - SISSI_GC_GRACE_MINUTES=${SISSI_GC_GRACE_MINUTES:-60}
       - SISSI_PUSH_RETENTION_HOURS=${SISSI_PUSH_RETENTION_HOURS:-24}
-      - SISSI_SIPSI_URL=${SISSI_SIPSI_URL:-}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then((r) => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
       interval: 30s

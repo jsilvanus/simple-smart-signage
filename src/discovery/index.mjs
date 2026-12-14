@@ -1,8 +1,10 @@
 // Tunnus service discovery self-registration (docs/tunnus-discovery.md).
 //
 // One Sissi instance registers two services under the Tunnus discovery API:
-//   <prefix>-signage  screens (kind 'screen') as export targets, accepts pushes
-//   <prefix>-views    web views (kind 'view' / 'aggregate') for embedding; only 'view' is a push target
+//   <prefix>-signage  info screens; exposes ONE export target for the whole instance (Infonäytöt)
+//   <prefix>-views    web views for embedding; exposes ONE export target for the whole instance (Verkkonäkymät)
+// Both services are named "Sissi (<organization>)". Single screens and playlists are not export
+// targets; they are picked later, in the collection step.
 // HTTP and retry handling come from the published @tunnus/discovery client.
 // Nothing here blocks server start.
 
@@ -25,6 +27,10 @@ const VERTICAL_RESOLUTION = { width: 1080, height: 1920 };
 const RETRY_MIN_MS = 10_000;
 const RETRY_MAX_MS = 60_000;
 const DELETE_FALLBACK_MS = 3000;
+export const DEFAULT_ORGANIZATION = 'Riihimäen seurakunta';
+// The two instance-wide export targets. Their names read "Sissi - <label> (<organization>)".
+const SCREEN_TARGET = { id: 'infonaytot', label: 'Infonäytöt', kind: 'screen' };
+const VIEW_TARGET = { id: 'verkkonakymat', label: 'Verkkonäkymät', kind: 'view' };
 
 /** Service ids for a prefix, e.g. 'sissi' -> ['sissi-signage', 'sissi-views']. */
 export function serviceIdsFor(prefix) {
@@ -62,37 +68,46 @@ export function resolutionOf(screen) {
   return { ...(screen.orientation === 'vertical' ? VERTICAL_RESOLUTION : LANDSCAPE_RESOLUTION) };
 }
 
+export function organizationOf(dc) {
+  const name = String(dc.organization ?? '').trim();
+  return name || DEFAULT_ORGANIZATION;
+}
+
+/** Service display name, pattern "service (organization)". */
+export function serviceNameOf(dc) {
+  return clampName(`Sissi (${organizationOf(dc)})`, 'Sissi');
+}
+
 /**
- * One export target for a Sissi screen or view. `ingest.url` is absolute (the public path is kept);
- * `ingestAuth` is set only on view targets, whose service itself has no auth.
+ * One instance-wide export target (Infonäytöt or Verkkonäkymät). It is not a single screen or
+ * playlist: the pushing client chooses the destination screen. `ingest.url` is absolute (the public
+ * path is kept); `ingestAuth` is set only on the views target, whose service itself has no auth.
  */
-export function exportTargetOf(screen, publicBaseUrl, ingestAuth = null) {
+export function instanceExportTarget(spec, dc, ingestAuth = null) {
   const target = {
-    id: screen.id,
-    name: clampName(screen.name, screen.id),
+    id: spec.id,
+    name: clampName(`Sissi - ${spec.label} (${organizationOf(dc)})`, spec.id),
     category: 'signage',
-    // 'view' for web views (playlists), 'screen' for info screens, so clients list them in the right place.
-    kind: screen.kind === 'view' ? 'view' : 'screen',
-    aspect_ratio: aspectRatioOf(screen),
-    resolution: resolutionOf(screen),
+    kind: spec.kind,
+    aspect_ratio: '16:9',
+    resolution: { ...LANDSCAPE_RESOLUTION },
     formats: [...FORMATS],
     multi_page: true,
-    ingest: { url: `${publicBaseUrl}${PUSH_PATH}`, method: 'POST', content_type: 'application/json' },
-    body_defaults: { screenId: screen.id },
+    ingest: { url: `${dc.publicBaseUrl}${PUSH_PATH}`, method: 'POST', content_type: 'application/json' },
   };
   if (ingestAuth) target.ingest.auth = { ...ingestAuth };
   return target;
 }
 
-function signageMetadataFor(list, base) {
+function signageMetadataFor(list, dc) {
   return {
     media_library: MEDIA_LIBRARY_METADATA,
-    export_targets: list.map((s) => exportTargetOf(s, base)),
+    export_targets: [instanceExportTarget(SCREEN_TARGET, dc)],
     screens: list.map((s) => s.id),
   };
 }
 
-function viewsMetadataFor(list, base, authSpec) {
+function viewsMetadataFor(list, dc, base, authSpec) {
   return {
     media_library: MEDIA_LIBRARY_METADATA,
     views: list.map((v) => {
@@ -106,8 +121,7 @@ function viewsMetadataFor(list, base, authSpec) {
         playlist_url: `${root}/playlist.json`,
       };
     }),
-    // A view is dropped from both lists together, so they stay consistent.
-    export_targets: list.filter((v) => v.kind === 'view').map((v) => exportTargetOf(v, base, authSpec)),
+    export_targets: [instanceExportTarget(VIEW_TARGET, dc, authSpec)],
   };
 }
 
@@ -141,36 +155,36 @@ export function buildDiscoveryServices(dc, screens) {
     screens.filter((s) => (s.kind ?? 'screen') === 'screen'),
     'screens',
   );
-  const keptScreens = fitList(screenList, (l) => signageMetadataFor(l, base));
+  const keptScreens = fitList(screenList, (l) => signageMetadataFor(l, dc));
   if (keptScreens.length < screenList.length) truncated.push('screens (size budget)');
 
   const viewList = capped(
     screens.filter((s) => s.kind === 'view' || s.kind === 'aggregate'),
     'views',
   );
-  const keptViews = fitList(viewList, (l) => viewsMetadataFor(l, base, authSpec));
+  const keptViews = fitList(viewList, (l) => viewsMetadataFor(l, dc, base, authSpec));
   if (keptViews.length < viewList.length) truncated.push('views (size budget)');
 
   const services = [
     {
       id: signageId,
-      name: 'Sissi signage screens',
+      name: serviceNameOf(dc),
       type: 'signage',
       venue: dc.venue,
       endpoint_url: base,
       auth: { ...authSpec },
       capabilities: [...SIGNAGE_CAPABILITIES],
-      metadata: signageMetadataFor(keptScreens, base),
+      metadata: signageMetadataFor(keptScreens, dc),
     },
     {
       id: viewsId,
-      name: 'Sissi web views',
+      name: serviceNameOf(dc),
       type: 'webview',
       venue: dc.venue,
       endpoint_url: base,
       auth: { type: 'none' },
       capabilities: [...VIEW_CAPABILITIES],
-      metadata: viewsMetadataFor(keptViews, base, authSpec),
+      metadata: viewsMetadataFor(keptViews, dc, base, authSpec),
     },
   ];
   return { services, truncated };

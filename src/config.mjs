@@ -250,6 +250,7 @@ export function loadConfig(env = process.env) {
     const venue = str('SISSI_DISCOVERY_VENUE', 'parish-wide');
     const servicePrefix = str('SISSI_DISCOVERY_SERVICE_ID_PREFIX', 'sissi');
     const publisherClientId = str('SISSI_DISCOVERY_PUBLISHER_CLIENT_ID') || clientId;
+    const organization = str('SISSI_DISCOVERY_ORGANIZATION', 'Riihimäen seurakunta');
     if (authMode === 'legacy') {
       problems.push('SISSI_DISCOVERY=1 requires SISSI_AUTH_MODE=both or tunnus (the advertised auth is Tunnus OIDC)');
     }
@@ -282,6 +283,7 @@ export function loadConfig(env = process.env) {
       publisherClientId,
       audience,
       venue,
+      organization,
       servicePrefix,
       heartbeatSeconds: int('SISSI_DISCOVERY_HEARTBEAT_SECONDS', 60, { min: 5, max: 3600 }),
       publicBaseUrl: `${baseUrl}${publicPath}`,

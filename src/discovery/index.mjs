@@ -87,6 +87,7 @@ export function instanceExportTarget(spec, dc, ingestAuth = null) {
   const target = {
     id: spec.id,
     name: clampName(`Sissi - ${spec.label} (${organizationOf(dc)})`, spec.id),
+    description: spec.label,
     category: 'signage',
     kind: spec.kind,
     aspect_ratio: '16:9',
@@ -102,6 +103,7 @@ export function instanceExportTarget(spec, dc, ingestAuth = null) {
 function signageMetadataFor(list, dc) {
   return {
     media_library: MEDIA_LIBRARY_METADATA,
+    organization: organizationOf(dc),
     export_targets: [instanceExportTarget(SCREEN_TARGET, dc)],
     screens: list.map((s) => s.id),
   };
@@ -121,6 +123,7 @@ function viewsMetadataFor(list, dc, base, authSpec) {
         playlist_url: `${root}/playlist.json`,
       };
     }),
+    organization: organizationOf(dc),
     export_targets: [instanceExportTarget(VIEW_TARGET, dc, authSpec)],
   };
 }

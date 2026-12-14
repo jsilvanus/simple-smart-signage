@@ -209,6 +209,7 @@ test('instance export targets: fixed names, absolute ingest, no screenId hint, a
   const screenTarget = instanceExportTarget({ id: 'infonaytot', label: 'Infonäytöt', kind: 'screen' }, dc);
   assert.equal(screenTarget.name, 'Sissi - Infonäytöt (Riihimäen seurakunta)');
   assert.equal(screenTarget.kind, 'screen');
+  assert.equal(screenTarget.description, 'Infonäytöt');
   assert.equal(screenTarget.ingest.url, `${PUBLIC_BASE}/api/v1/push`);
   assert.equal(screenTarget.ingest.auth, undefined, 'the signage service carries the auth');
   assert.equal(screenTarget.body_defaults, undefined, 'the target is not one screen');
@@ -219,6 +220,7 @@ test('instance export targets: fixed names, absolute ingest, no screenId hint, a
   );
   assert.equal(viewTarget.name, 'Sissi - Verkkonäkymät (Riihimäen seurakunta)');
   assert.equal(viewTarget.kind, 'view');
+  assert.equal(viewTarget.description, 'Verkkonäkymät');
   assert.equal(viewTarget.ingest.auth.type, 'oidc');
 });
 
@@ -228,6 +230,8 @@ test('service names follow "service (organization)" and the organization is conf
   const { services } = buildDiscoveryServices(dc, []);
   assert.equal(services[0].name, 'Sissi (Nuorisotyö)');
   assert.equal(services[1].name, 'Sissi (Nuorisotyö)');
+  assert.equal(services[0].metadata.organization, 'Nuorisotyö');
+  assert.equal(services[1].metadata.organization, 'Nuorisotyö');
   assert.equal(services[0].metadata.export_targets[0].name, 'Sissi - Infonäytöt (Nuorisotyö)');
 });
 

@@ -8,12 +8,14 @@ One Sissi instance registers two services, both under the Tunnus discovery API (
 
 | Service id | type | capabilities | auth | Contents |
 |---|---|---|---|---|
-| `<prefix>-signage` | `signage` | `screen_push`, `playlist_management`, `export_target` | `oidc` (`client_id`, `audience`) | One export target per screen (kind `screen`). `metadata.screens` lists the screen ids. |
-| `<prefix>-views` | `webview` | `embed`, `export_target` | `none` | `metadata.views` (kinds `view` and `aggregate`, with frame, embed and playlist URLs). Export targets only for kind `view`: aggregates cannot receive pushes. Each view export target carries its own `ingest.auth` (the same `oidc` spec as the signage service), because the service itself has no auth. |
+| `<prefix>-signage` | `signage` | `screen_push`, `playlist_management`, `export_target` | `oidc` (`client_id`, `audience`) | Name `Sissi (<organization>)`. One instance-wide export target, `Sissi - Infonäytöt (<organization>)` (kind `screen`, id `infonaytot`). `metadata.screens` lists the screen ids for information only. |
+| `<prefix>-views` | `webview` | `embed`, `export_target` | `none` | Name `Sissi (<organization>)`. One instance-wide export target, `Sissi - Verkkonäkymät (<organization>)` (kind `view`, id `verkkonakymat`), carrying its own `ingest.auth` (the same `oidc` spec as the signage service), because the service itself has no auth. `metadata.views` (kinds `view` and `aggregate`, with frame, embed and playlist URLs) is for information only. |
 
 `auth.client_id` is the id of Sissi's own client, which the publisher presents to Tunnus. It is `SISSI_DISCOVERY_PUBLISHER_CLIENT_ID` when set, else `SISSI_OIDC_CLIENT_ID`. The Basic auth used for the discovery API itself always uses `SISSI_OIDC_CLIENT_ID` and `SISSI_OIDC_CLIENT_SECRET`.
 
 `<prefix>` is `SISSI_DISCOVERY_SERVICE_ID_PREFIX` (default `sissi`). Lists are capped at 200 entries per service, and the metadata is kept under about 80 KB (Tunnus stores up to 100 KB). Names are cut to 100 characters.
+
+Export targets are per instance, not per screen or playlist: a single screen or playlist is not an export target. The pushing client picks the destination screen when it pushes, so the target carries no `body_defaults`. Choosing single screens and playlists as targets belongs to a later collection step. `SISSI_DISCOVERY_ORGANIZATION` (default `Riihimäen seurakunta`) sets the organization in the names.
 
 Every service carries `endpoint_url` = the public base URL (`SISSI_BASE_URL` plus `SISSI_PUBLIC_PATH`). Each export target's `ingest.url` is absolute and includes the public path (`<public base>/api/v1/push`). Clients should use `ingest.url` as given: a bare path such as `/api/v1/push` would be resolved against the origin and lose `/signage`.
 
@@ -38,6 +40,7 @@ Tunnus needs to allow self-registration for the client: the client's metadata mu
 | `SISSI_OIDC_CLIENT_SECRET` | — | Required. Basic auth for the discovery API. **Shared with the admin OIDC sign-in**: the same `sissi` confidential client serves both, so rotating the secret affects both. |
 | `SISSI_DISCOVERY_PUBLISHER_CLIENT_ID` | `SISSI_OIDC_CLIENT_ID` | Optional. The client id advertised as `auth.client_id` (and in view ingest auth) for publishing to Sissi. |
 | `SISSI_DISCOVERY_VENUE` | `parish-wide` | Must match `^[a-z0-9_-]{1,32}$`. |
+| `SISSI_DISCOVERY_ORGANIZATION` | `Riihimäen seurakunta` | Shown in names as `Sissi (<organization>)`. |
 | `SISSI_DISCOVERY_SERVICE_ID_PREFIX` | `sissi` | Lowercase id prefix, at most 41 characters. |
 | `SISSI_DISCOVERY_HEARTBEAT_SECONDS` | `60` | 5 to 3600. |
 

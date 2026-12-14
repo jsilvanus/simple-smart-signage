@@ -6,7 +6,9 @@ import {
   aspectRatioOf,
   buildDiscoveryServices,
   createDiscovery,
-  exportTargetOf,
+  instanceExportTarget,
+  resolutionOf,
+  serviceNameOf,
 } from '../../src/discovery/index.mjs';
 import { createAdminAuth } from '../../src/admin-auth/index.mjs';
 import { registerAdminRoutes } from '../../src/api/admin.mjs';
@@ -199,11 +201,34 @@ test('aspect ratio and resolution come from size, else orientation defaults', ()
   assert.equal(aspectRatioOf(screen({ width: 1080, height: 1920 })), '9:16');
   assert.equal(aspectRatioOf(screen({})), '16:9');
   assert.equal(aspectRatioOf(screen({ orientation: 'vertical' })), '9:16');
-  const t = exportTargetOf(screen({ id: 'hall', name: 'Hall', orientation: 'vertical' }), PUBLIC_BASE);
-  assert.deepEqual(t.resolution, { width: 1080, height: 1920 });
-  assert.equal(t.body_defaults.screenId, 'hall');
-  assert.equal(t.ingest.url, `${PUBLIC_BASE}/api/v1/push`);
-  assert.equal(t.ingest.auth, undefined, 'screen targets inherit the service auth');
+  assert.deepEqual(resolutionOf(screen({ orientation: 'vertical' })), { width: 1080, height: 1920 });
+});
+
+test('instance export targets: fixed names, absolute ingest, no screenId hint, auth only when given', () => {
+  const dc = loadConfig(discoveryEnv()).discovery;
+  const screenTarget = instanceExportTarget({ id: 'infonaytot', label: 'Infonäytöt', kind: 'screen' }, dc);
+  assert.equal(screenTarget.name, 'Sissi - Infonäytöt (Riihimäen seurakunta)');
+  assert.equal(screenTarget.kind, 'screen');
+  assert.equal(screenTarget.ingest.url, `${PUBLIC_BASE}/api/v1/push`);
+  assert.equal(screenTarget.ingest.auth, undefined, 'the signage service carries the auth');
+  assert.equal(screenTarget.body_defaults, undefined, 'the target is not one screen');
+  const viewTarget = instanceExportTarget(
+    { id: 'verkkonakymat', label: 'Verkkonäkymät', kind: 'view' },
+    dc,
+    { type: 'oidc', client_id: 'sissi', audience: 'https://sissi.example.org' },
+  );
+  assert.equal(viewTarget.name, 'Sissi - Verkkonäkymät (Riihimäen seurakunta)');
+  assert.equal(viewTarget.kind, 'view');
+  assert.equal(viewTarget.ingest.auth.type, 'oidc');
+});
+
+test('service names follow "service (organization)" and the organization is configurable', () => {
+  assert.equal(serviceNameOf(loadConfig(discoveryEnv()).discovery), 'Sissi (Riihimäen seurakunta)');
+  const dc = loadConfig(discoveryEnv({ SISSI_DISCOVERY_ORGANIZATION: 'Nuorisotyö' })).discovery;
+  const { services } = buildDiscoveryServices(dc, []);
+  assert.equal(services[0].name, 'Sissi (Nuorisotyö)');
+  assert.equal(services[1].name, 'Sissi (Nuorisotyö)');
+  assert.equal(services[0].metadata.export_targets[0].name, 'Sissi - Infonäytöt (Nuorisotyö)');
 });
 
 test('ingest URL keeps the public path when resolved the way the contract does', () => {
@@ -241,8 +266,8 @@ test('builds signage and webview services with the agreed shape', () => {
   assert.deepEqual(signage.auth, { type: 'oidc', client_id: 'sissi', audience: 'https://sissi.example.org' });
   assert.equal(signage.endpoint_url, PUBLIC_BASE);
   assert.deepEqual(signage.metadata.screens, ['hall', 'long']);
-  assert.equal(signage.metadata.export_targets.length, 2);
-  assert.equal(signage.metadata.export_targets[1].name.length, 100);
+  assert.deepEqual(signage.metadata.export_targets.map((t) => t.name), ['Sissi - Infonäytöt (Riihimäen seurakunta)']);
+  assert.equal(signage.name, 'Sissi (Riihimäen seurakunta)');
 
   assert.equal(views.id, 'sissi-views');
   assert.equal(views.type, 'webview');
@@ -270,7 +295,8 @@ test('builds signage and webview services with the agreed shape', () => {
       playlist_url: `${PUBLIC_BASE}/v/all/playlist.json`,
     },
   ]);
-  assert.deepEqual(views.metadata.export_targets.map((t) => t.id), ['news'], 'aggregates are not push targets');
+  assert.deepEqual(views.metadata.export_targets.map((t) => t.id), ['verkkonakymat']);
+  assert.equal(views.name, 'Sissi (Riihimäen seurakunta)');
 });
 
 test('view export targets carry the oidc ingest auth; the service itself has none', () => {
@@ -284,16 +310,10 @@ test('view export targets carry the oidc ingest auth; the service itself has non
 test('empty lists still produce both services, and entries are capped at 200', () => {
   const dc = loadConfig(discoveryEnv()).discovery;
   const empty = buildDiscoveryServices(dc, []).services;
-  assert.deepEqual(empty[0].metadata, {
-    media_library: { playlist_endpoint: '/api/v1/screens/{screenId}', supports_overwrite: true },
-    export_targets: [],
-    screens: [],
-  });
-  assert.deepEqual(empty[1].metadata, {
-    media_library: { playlist_endpoint: '/api/v1/screens/{screenId}', supports_overwrite: true },
-    views: [],
-    export_targets: [],
-  });
+  assert.deepEqual(empty[0].metadata.screens, []);
+  assert.equal(empty[0].metadata.export_targets.length, 1, 'the instance target exists even with no screens');
+  assert.deepEqual(empty[1].metadata.views, []);
+  assert.equal(empty[1].metadata.export_targets.length, 1);
 
   const many = Array.from({ length: MAX_ENTRIES + 5 }, (_, i) => screen({ id: `s${i}`, name: `S${i}` }));
   const { services, truncated } = buildDiscoveryServices(dc, many);
@@ -301,10 +321,10 @@ test('empty lists still produce both services, and entries are capped at 200', (
   assert.deepEqual(truncated, ['screens']);
 });
 
-test('size budget drops the same views from views and export_targets', () => {
+test('size budget trims the views list; export targets stay the two instance targets', () => {
   const dc = loadConfig(discoveryEnv()).discovery;
   const views = Array.from({ length: 200 }, (_, i) => ({
-    id: `v${String(i).padStart(3, '0')}`,
+    id: `v${String(i).padStart(3, '0')}-${'x'.repeat(30)}`,
     kind: 'view',
     name: 'N'.repeat(100),
     embed: {},
@@ -314,11 +334,7 @@ test('size budget drops the same views from views and export_targets', () => {
   assert.ok(Buffer.byteLength(JSON.stringify(meta)) <= 80_000);
   assert.ok(truncated.includes('views (size budget)'));
   assert.ok(meta.views.length < 200);
-  assert.deepEqual(
-    meta.export_targets.map((t) => t.id),
-    meta.views.map((v) => v.id),
-    'the same views appear in both lists, in the same order',
-  );
+  assert.deepEqual(meta.export_targets.map((t) => t.id), ['verkkonakymat']);
 });
 
 // ---- lifecycle (timers are mocked: @tunnus/discovery enforces a 5 s heartbeat and 1 s retry floor)
@@ -566,8 +582,9 @@ test('admin screen create, rename and delete each trigger a discovery refresh', 
   assert.equal(refreshes, 3);
 });
 
-test('export targets carry an explicit kind: screen for info screens, view for web views', async () => {
-  const { exportTargetOf } = await import('../../src/discovery/index.mjs');
-  assert.equal(exportTargetOf({ id: 'hall', kind: 'screen', name: 'Hall' }, 'https://x.example').kind, 'screen');
-  assert.equal(exportTargetOf({ id: 'news', kind: 'view', name: 'News' }, 'https://x.example').kind, 'view');
+test('export targets carry an explicit kind: screen for info screens, view for web views', () => {
+  const dc = loadConfig(discoveryEnv()).discovery;
+  const { services } = buildDiscoveryServices(dc, []);
+  assert.equal(services[0].metadata.export_targets[0].kind, 'screen');
+  assert.equal(services[1].metadata.export_targets[0].kind, 'view');
 });

@@ -71,6 +71,8 @@ export function exportTargetOf(screen, publicBaseUrl, ingestAuth = null) {
     id: screen.id,
     name: clampName(screen.name, screen.id),
     category: 'signage',
+    // 'view' for web views (playlists), 'screen' for info screens, so clients list them in the right place.
+    kind: screen.kind === 'view' ? 'view' : 'screen',
     aspect_ratio: aspectRatioOf(screen),
     resolution: resolutionOf(screen),
     formats: [...FORMATS],

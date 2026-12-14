@@ -565,3 +565,9 @@ test('admin screen create, rename and delete each trigger a discovery refresh', 
   while (refreshes < 3 && Date.now() < deadline) await realImmediate();
   assert.equal(refreshes, 3);
 });
+
+test('export targets carry an explicit kind: screen for info screens, view for web views', async () => {
+  const { exportTargetOf } = await import('../../src/discovery/index.mjs');
+  assert.equal(exportTargetOf({ id: 'hall', kind: 'screen', name: 'Hall' }, 'https://x.example').kind, 'screen');
+  assert.equal(exportTargetOf({ id: 'news', kind: 'view', name: 'News' }, 'https://x.example').kind, 'view');
+});

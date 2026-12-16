@@ -242,6 +242,10 @@ test('ingest URL keeps the public path when resolved the way the contract does',
     { id: 'news', kind: 'view', name: 'News', embed: {} },
   ]);
   const [signage, views] = services;
+  assert.equal(signage.ui_url, `${PUBLIC_BASE}/admin`);
+  assert.equal(signage.endpoints.health, `${PUBLIC_BASE}/health`);
+  assert.equal(views.ui_url, `${PUBLIC_BASE}/admin`);
+  assert.equal(views.endpoints.health, `${PUBLIC_BASE}/health`);
   assert.equal(resolveIngest(signage.metadata.export_targets[0], signage), `${PUBLIC_BASE}/api/v1/push`);
   assert.equal(resolveIngest(views.metadata.export_targets[0], views), `${PUBLIC_BASE}/api/v1/push`);
   // A bare path would be resolved against the origin and lose /signage; that is why ingest.url is absolute.

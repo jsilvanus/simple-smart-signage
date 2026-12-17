@@ -154,7 +154,7 @@ export function loadConfig(env = process.env) {
     }
   }
 
-  const downloadHosts = list(str('SISSI_DOWNLOAD_HOSTS', 'canva.com,canva.dev,canva-apps.com')).map((h) =>
+  const downloadHosts = list(str('SISSI_DOWNLOAD_HOSTS', 'canva.com,canva.dev,canva-apps.com,images.canva.com,fonts.canva.com,download.canva.com')).map((h) =>
     h.toLowerCase().replace(/^\./, ''),
   );
 
